@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Network & Infrastructure Explorer v2.0 | مستكشف البنية التحتية والشبكات</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter + Cairo for crisp bilingual rendering -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            arabic: ['Cairo', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #070b14;
+      color: #f8fafc;
+    }
+    .font-ar {
+      font-family: 'Cairo', sans-serif;
+    }
+
+    /* Interactive Cards & Nodes */
+    .arch-node {
+      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+    .arch-node:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(56, 189, 248, 0.22);
+    }
+    .arch-node.selected-node {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.4), 0 12px 30px rgba(14, 165, 233, 0.28);
+      background-color: rgba(30, 41, 59, 0.98) !important;
+    }
+    .arch-node.sim-active {
+      border-color: #10b981 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.45), 0 0 25px rgba(16, 185, 129, 0.35);
+      transform: scale(1.015);
+    }
+    .arch-node.sim-blocked {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.5), 0 0 25px rgba(239, 68, 68, 0.4);
+      transform: scale(1.015);
+    }
+    .arch-node.sim-dimmed {
+      opacity: 0.32;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
+
+  <!-- TOP NAVIGATION & GLOBAL CONTROLS -->
+  <header class="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-[1640px] mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
+            <i class="fa-solid fa-diagram-project text-white text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Enterprise Architecture Explorer</h1>
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">v2.0</span>
+              <span class="font-ar text-sm sm:text-base font-bold text-sky-400">معمارية الشبكات والبنية التحتية</span>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Interactive Bilingual Guide: Network, Security, Proxies, Load Balancers, Coolify & 15-Min DR
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Language Mode Toggle & Global Search -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800" role="group">
+          <button id="lang-both" onclick="setLangMode('both')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white transition">
+            EN + عربي
+          </button>
+          <button id="lang-en" onclick="setLangMode('en')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition">
+            English
+          </button>
+          <button id="lang-ar" onclick="setLangMode('ar')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white font-ar transition">
+            عربي فقط
+          </button>
+        </div>
+
+        <div class="relative flex-1 sm:flex-initial min-w-[210px]">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input
+            id="globalSearch"
+            type="text"
+            oninput="handleSearch(this.value)"
+            placeholder="Jump to term (Traefik, SDS, Tape, PAM...)"
+            class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500"
+          />
+          <div id="searchResultsDropdown" class="hidden absolute right-0 mt-1.5 w-80 max-h-72 overflow-y-auto rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-50 p-1.5 space-y-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4-TAB NAVIGATION BAR -->
+    <nav class="max-w-[1640px] mx-auto px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
+      <button onclick="switchTab('home')" id="tab-btn-home" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition bg-sky-500/20 border-sky-400 text-white">
+        <i class="fa-solid fa-house text-sky-400"></i>
+        <span>1. Home & Master Architecture</span>
+        <span class="font-ar text-[11px] text-sky-300">(الرئيسية)</span>
+      </button>
+
+      <button onclick="switchTab('network')" id="tab-btn-network" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+        <span>2. Network, Security, On-Prem & Cloud</span>
+        <span class="font-ar text-[11px] text-slate-400">(الشبكة والأمن)</span>
+      </button>
+
+      <button onclick="switchTab('proxy')" id="tab-btn-proxy" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-server text-amber-400"></i>
+        <span>3. Proxies, Load Balancers & Coolify/Traefik</span>
+        <span class="font-ar text-[11px] text-slate-400">(البروكسي وموازنات الأحمال)</span>
+      </button>
+
+      <button onclick="switchTab('dr')" id="tab-btn-dr" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-database text-rose-400"></i>
+        <span>4. Backup, SDS, Tape & 15-Min DR</span>
+        <span class="font-ar text-[11px] text-slate-400">(النسخ الاحتياطي والتعافي)</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: HOME & MASTER ARCHITECTURE OVERVIEW                           -->
+  <!-- ===================================================================== -->
+  <div id="view-home" class="tab-view max-w-[1640px] w-full mx-auto p-4 space-y-6">
+
+    <!-- Hero Banner -->
+    <section class="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950/50 to-slate-900 border border-slate-800 p-5 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-8 space-y-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-semibold">
+            <i class="fa-solid fa-compass"></i>
+            <span>End-to-End Enterprise Blueprint • المخطط الشامل للبنية التحتية</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight en-block">
+            How a Modern Enterprise Network Connects Users, Apps, Cloud & Disaster Recovery
+          </h2>
+          <h2 dir="rtl" class="font-ar text-xl sm:text-2xl font-extrabold text-sky-400 leading-snug ar-block">
+            كيف تعمل الشبكة المؤسسية الحديثة وتربط المستخدمين والتطبيقات والسحابة والتعافي من الكوارث
+          </h2>
+          <p class="text-sm text-slate-300 leading-relaxed en-block">
+            An enterprise infrastructure works like a secure, high-speed city: <strong>Endpoints</strong> enter through security checkpoints (<strong>NAC & VLANs</strong>), travel across smart highways (<strong>SD-WAN & Firewalls</strong>), pass through traffic controllers (<strong>Proxies, Load Balancers & Traefik</strong>) to reach <strong>On-Premises & Cloud</strong> applications, while <strong>SDS, Tape Libraries & 15-Minute DR</strong> protect data and <strong>NOC/SOC/PAM</strong> watch 24/7.
+          </p>
+          <p dir="rtl" class="font-ar text-sm text-slate-300 leading-relaxed ar-block">
+            تعمل البنية التحتية للمؤسسة كمدينة ذكية محمية: تدخل <strong>الأجهزة الطرفية</strong> عبر بوابات الفحص (<strong>NAC و VLAN</strong>)، وتنتقل عبر طرق سريعة ذكية (<strong>SD-WAN وجدران الحماية</strong>)، ثم تمر بمنظمي الحركة (<strong>البروكسي وموازنات الأحمال و Traefik</strong>) للوصول إلى تطبيقات <strong>السحابة ومركز البيانات</strong>، بينما تحمي <strong>أنظمة التخزين SDS والأشرطة والتعافي خلال 15 دقيقة</strong> البيانات، ويراقبها فريق <strong>NOC و SOC و PAM</strong> على مدار الساعة.
+          </p>
+        </div>
+
+        <!-- KPI Metrics Grid -->
+        <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+          <div onclick="switchTab('network')" class="cursor-pointer rounded-2xl bg-slate-950/80 border border-emerald-500/30 p-4 hover:border-emerald-400 transition">
+            <div class="text-emerald-400 text-lg font-extrabold">Zero Trust</div>
+            <div class="text-xs font-bold text-white mt-0.5">NAC + VLAN + PAM</div>
+            <div class="font-ar text-[11px] text-slate-400 mt-1">فحص الهوية وعزل الصلاحيات</div>
+          </div>
+          <div onclick="switchTab('proxy')" class="cursor-pointer rounded-2xl bg-slate-950/80 border border-amber-500/30 p-4 hover:border-amber-400 transition">
+            <div class="text-amber-400 text-lg font-extrabold">99.99% HA</div>
+            <div class="text-xs font-bold text-white mt-0.5">Load Balancers & Traefik</div>
+            <div class="font-ar text-[11px] text-slate-400 mt-1">توزيع الأحمال بدون توقف</div>
+          </div>
+          <div onclick="switchTab('dr')" class="cursor-pointer rounded-2xl bg-slate-950/80 border border-rose-500/30 p-4 hover:border-rose-400 transition">
+            <div class="text-rose-400 text-lg font-extrabold">RTO ≤ 15m</div>
+            <div class="text-xs font-bold text-white mt-0.5">Rapid DR & Air-Gap Tape</div>
+            <div class="font-ar text-[11px] text-slate-400 mt-1">استعادة العمل خلال ١٥ دقيقة</div>
+          </div>
+          <div onclick="switchTab('network')" class="cursor-pointer rounded-2xl bg-slate-950/80 border border-sky-500/30 p-4 hover:border-sky-400 transition">
+            <div class="text-sky-400 text-lg font-extrabold">24/7 Ops</div>
+            <div class="text-xs font-bold text-white mt-0.5">NOC + SOC Telemetry</div>
+            <div class="font-ar text-[11px] text-slate-400 mt-1">مراقبة الأداء والأمن المستمرة</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 6-Layer Master Architecture Flow -->
+    <section class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 shadow-xl space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-sky-400"></i>
+            <span>Master 6-Layer Enterprise Architecture (Click any layer to explore in depth)</span>
+          </h3>
+          <p class="font-ar text-xs text-sky-400 mt-0.5">المخطط المعماري ذو الـ ٦ طبقات — اضغط على أي طبقة للانتقال لشرحها التفصيلي</p>
+        </div>
+        <span class="text-xs text-slate-400">End-to-End Request & Data Lifecycle</span>
+      </div>
+
+      <!-- 6 Interactive Layer Cards Connected Visually -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+
+        <!-- Layer 1 -->
+        <div onclick="jumpToItem('network', 'endpoints')" class="arch-node rounded-2xl bg-slate-950/90 border border-sky-500/30 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold">Layer 1 • الطبقة ١</span>
+              <i class="fa-solid fa-laptop-mobile text-sky-400 text-lg"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">Endpoints & Remote Users</h4>
+            <p class="font-ar text-xs text-sky-300 mb-2">الأجهزة الطرفية والمستخدمون عن بُعد</p>
+            <p class="text-xs text-slate-300 en-block">Staff laptops, mobile BYOD, CCTV/IoT devices, and branch offices initiate requests over Wi-Fi, Ethernet, or VPN.</p>
+            <p dir="rtl" class="font-ar text-xs text-slate-400 mt-1 ar-block">أجهزة الموظفين والهواتف والكاميرات والفروع تبدأ الاتصال عبر الواي فاي أو الكابلات أو VPN.</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-sky-400 font-semibold">
+            <span>Explore Endpoints & Edge</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- Layer 2 -->
+        <div onclick="jumpToItem('network', 'nac')" class="arch-node rounded-2xl bg-slate-950/90 border border-emerald-500/30 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">Layer 2 • الطبقة ٢</span>
+              <i class="fa-solid fa-id-card-clip text-emerald-400 text-lg"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">Access Control & Segmentation (NAC + VLAN)</h4>
+            <p class="font-ar text-xs text-emerald-300 mb-2">فحص الدخول وعزل الشبكات المحلية</p>
+            <p class="text-xs text-slate-300 en-block">NAC verifies device health & identity, then switches assign devices into isolated VLANs (Staff, Guest, IoT, Servers).</p>
+            <p dir="rtl" class="font-ar text-xs text-slate-400 mt-1 ar-block">يتحقق NAC من سلامة الجهاز وهويته ثم يضعه في شبكة VLAN معزولة حسب دوره.</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-emerald-400 font-semibold">
+            <span>Explore NAC, LAN & VLANs</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- Layer 3 -->
+        <div onclick="jumpToItem('network', 'sdwan')" class="arch-node rounded-2xl bg-slate-950/90 border border-indigo-500/30 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold">Layer 3 • الطبقة ٣</span>
+              <i class="fa-solid fa-route text-indigo-400 text-lg"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">Perimeter Firewall, WAN & SD-WAN</h4>
+            <p class="font-ar text-xs text-indigo-300 mb-2">جدار الحماية والربط الذكي بين الفروع والسحابة</p>
+            <p class="text-xs text-slate-300 en-block">NGFW blocks threats while SD-WAN intelligently steers traffic across Fiber, MPLS, and 5G links toward Data Centers or Cloud.</p>
+            <p dir="rtl" class="font-ar text-xs text-slate-400 mt-1 ar-block">يحظر جدار الحماية الهجمات بينما يختار SD-WAN أسرع خط إنترنت نحو السحابة أو المقر الرئيسي.</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-indigo-400 font-semibold">
+            <span>Explore Firewalls & SD-WAN</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- Layer 4 -->
+        <div onclick="jumpToItem('proxy', 'loadbalancer')" class="arch-node rounded-2xl bg-slate-950/90 border border-amber-500/30 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">Layer 4 • الطبقة ٤</span>
+              <i class="fa-solid fa-scale-balanced text-amber-400 text-lg"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">Proxies, Load Balancers & Coolify/Traefik</h4>
+            <p class="font-ar text-xs text-amber-300 mb-2">البروكسي وموازنات الأحمال وبوابات الحاويات</p>
+            <p class="text-xs text-slate-300 en-block">Reverse Proxies, L4/L7 Load Balancers, and Traefik gateways terminate SSL, hide internal ports, and distribute requests across healthy containers/servers.</p>
+            <p dir="rtl" class="font-ar text-xs text-slate-400 mt-1 ar-block">تستقبل موازنات الأحمال وبوابة Traefik الطلبات وتفك تشفير SSL وتوزعها على الخوادم والحاويات السليمة.</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-amber-400 font-semibold">
+            <span>Explore Proxies, LBs & Coolify</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- Layer 5 -->
+        <div onclick="jumpToItem('dr', 'failover15')" class="arch-node rounded-2xl bg-slate-950/90 border border-rose-500/30 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">Layer 5 • الطبقة ٥</span>
+              <i class="fa-solid fa-rotate text-rose-400 text-lg"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">Storage (SDS), Tape & 15-Min Disaster Recovery</h4>
+            <p class="font-ar text-xs text-rose-300 mb-2">التخزين المرن والأشرطة والتعافي خلال ١٥ دقيقة</p>
+            <p class="text-xs text-slate-300 en-block">Software-Defined Storage replicates data over dedicated backup networks; Tape Libraries provide air-gapped immunity; automated DR recovers services in ≤15 min.</p>
+            <p dir="rtl" class="font-ar text-xs text-slate-400 mt-1 ar-block">ينسخ التخزين المرن (SDS) البيانات عبر شبكة معزولة وتحفظ الأشرطة نسخاً غير قابلة للاختراق مع استعادة خلال ١٥ دقيقة.</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-rose-400 font-semibold">
+            <span>Explore SDS, Tape & 15-Min DR</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- Layer 6 -->
+        <div onclick="jumpToItem('network', 'soc')" class="arch-node rounded-2xl bg-slate-950/90 border border-purple-500/30 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">Layer 6 • الطبقة ٦</span>
+              <i class="fa-solid fa-tower-observation text-purple-400 text-lg"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">24/7 Governance: PAM, NOC & SOC</h4>
+            <p class="font-ar text-xs text-purple-300 mb-2">الإدارة والمراقبة المستمرة للأداء والأمن</p>
+            <p class="text-xs text-slate-300 en-block">PAM vaults admin passwords, NOC keeps network links fast and online, and SOC hunts cyber threats via SIEM logs across all layers.</p>
+            <p dir="rtl" class="font-ar text-xs text-slate-400 mt-1 ar-block">تحمي PAM حسابات المدراء، ويراقب NOC سرعة الشبكة، ويتصدى SOC للهجمات السيبرانية على مدار الساعة.</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px] text-purple-400 font-semibold">
+            <span>Explore PAM, NOC & SOC</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Quick Architectural Rules Summary -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-1.5">
+        <div class="text-xs font-bold text-sky-400 uppercase"><i class="fa-solid fa-arrows-left-right mr-1.5"></i>North-South vs. East-West Traffic</div>
+        <p class="text-xs text-slate-300 en-block"><strong>North-South:</strong> Traffic entering/leaving the data center or cloud (Users → Firewall → Load Balancer → App).<br><strong>East-West:</strong> Traffic moving internally between servers, containers, or storage nodes (App → Database → SDS).</p>
+        <p dir="rtl" class="font-ar text-xs text-slate-400 pt-1 border-t border-slate-800 ar-block"><strong>شمال-جنوب:</strong> البيانات الداخلة والخارجة من المركز أو السحابة. <strong>شرق-غرب:</strong> البيانات المتبادلة داخلياً بين السيرفرات وقواعد البيانات.</p>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-1.5">
+        <div class="text-xs font-bold text-amber-400 uppercase"><i class="fa-solid fa-network-wired mr-1.5"></i>Network Plane Separation</div>
+        <p class="text-xs text-slate-300 en-block">Enterprises physically or logically separate <strong>Production User Traffic</strong>, <strong>Out-of-Band Management (iDRAC/PAM)</strong>, and <strong>Backup/Storage Replication Traffic</strong> so heavy backups never slow down users.</p>
+        <p dir="rtl" class="font-ar text-xs text-slate-400 pt-1 border-t border-slate-800 ar-block">تفصل المؤسسات شبكات المستخدمين عن شبكات الإدارة وشبكات النسخ الاحتياطي حتى لا يسبب النسخ الاحتياطي بطئاً للموظفين.</p>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-1.5">
+        <div class="text-xs font-bold text-emerald-400 uppercase"><i class="fa-solid fa-shield-cat mr-1.5"></i>Defense in Depth</div>
+        <p class="text-xs text-slate-300 en-block">No single security tool is trusted alone: <strong>NAC</strong> checks the endpoint, <strong>VLANs</strong> isolate subnets, <strong>NGFW/WAF</strong> inspects packets, <strong>PAM</strong> locks admin keys, and <strong>Immutable Backups</strong> guarantee recovery.</p>
+        <p dir="rtl" class="font-ar text-xs text-slate-400 pt-1 border-t border-slate-800 ar-block">لا نعتمد على طبقة حماية واحدة: يفحص NAC الجهاز، وتعزل VLAN الشبكات، ويفحص جدار الحماية البيانات، وتحمي النسخ غير القابلة للتعديل الاستعادة.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: ENTERPRISE NETWORK, SECURITY, ON-PREM & CLOUD                 -->
+  <!-- ===================================================================== -->
+  <div id="view-network" class="tab-view hidden flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 space-y-4">
+
+    <!-- Traffic Simulator Strip -->
+    <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-bold text-emerald-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span>Network Traffic Simulator <span class="font-ar text-slate-300">(محاكي مسار الشبكة):</span></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="runNetSim('cloudApp')" id="netsim-btn-cloudApp" class="netsim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-cloud-arrow-up text-sky-400 mr-1"></i>1. Staff → Cloud SaaS
+          </button>
+          <button onclick="runNetSim('branchToOnPrem')" id="netsim-btn-branchToOnPrem" class="netsim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-building-shield text-indigo-400 mr-1"></i>2. Branch → On-Prem ERP (SD-WAN)
+          </button>
+          <button onclick="runNetSim('pamAdmin')" id="netsim-btn-pamAdmin" class="netsim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-key text-amber-400 mr-1"></i>3. Admin Access (PAM + SOC)
+          </button>
+          <button onclick="runNetSim('nacBlock')" id="netsim-btn-nacBlock" class="netsim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-ban text-rose-400 mr-1"></i>4. Unhealthy Device Blocked (NAC)
+          </button>
+          <button onclick="clearNetSim()" id="netsim-btn-reset" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition">
+            Reset
+          </button>
+        </div>
+      </div>
+      <div id="netSimBanner" class="hidden mt-2.5 p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-xs">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div id="netSimTextEn" class="text-emerald-200 font-medium"></div>
+          <div id="netSimTextAr" dir="rtl" class="font-ar text-emerald-300 font-semibold"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Split Grid: Interactive Topology (Left) + Inspector (Right) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div class="xl:col-span-7 space-y-3.5">
+
+        <!-- 24/7 Operations: PAM, NOC, SOC -->
+        <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/60 border border-slate-800 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400"><i class="fa-solid fa-tower-observation mr-1"></i>24/7 Operations & Privilege Control</span>
+            <span class="font-ar text-xs text-slate-400">المراقبة وإدارة الصلاحيات</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div id="node-pam" onclick="selectItem('network', 'pam')" class="arch-node rounded-xl bg-slate-800/80 border border-amber-500/30 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">PAM</span><i class="fa-solid fa-vault text-amber-400 text-sm"></i></div>
+              <h4 class="text-xs font-bold text-white">Privileged Access Mgmt</h4>
+              <p class="font-ar text-[11px] text-amber-200/90">إدارة الوصول المميز</p>
+            </div>
+            <div id="node-noc" onclick="selectItem('network', 'noc')" class="arch-node rounded-xl bg-slate-800/80 border border-cyan-500/30 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">NOC</span><i class="fa-solid fa-heart-pulse text-cyan-400 text-sm"></i></div>
+              <h4 class="text-xs font-bold text-white">Network Operations</h4>
+              <p class="font-ar text-[11px] text-cyan-200/90">مركز عمليات الشبكة</p>
+            </div>
+            <div id="node-soc" onclick="selectItem('network', 'soc')" class="arch-node rounded-xl bg-slate-800/80 border border-rose-500/30 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">SOC</span><i class="fa-solid fa-shield-virus text-rose-400 text-sm"></i></div>
+              <h4 class="text-xs font-bold text-white">Security Operations</h4>
+              <p class="font-ar text-[11px] text-rose-200/90">مركز العمليات الأمنية</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Endpoints Zone -->
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400"><i class="fa-solid fa-laptop-mobile mr-1"></i>1. Endpoints & Edge Users</span>
+            <span class="font-ar text-xs text-slate-400">الأجهزة الطرفية</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div id="node-endpoints" onclick="selectItem('network', 'endpoints')" class="arch-node rounded-xl bg-slate-800/70 border border-slate-700 p-2.5">
+              <div class="flex items-center justify-between text-sky-400 mb-1"><i class="fa-solid fa-laptop"></i><span class="text-[10px] font-bold">CORP</span></div>
+              <h4 class="text-xs font-bold text-white">Staff Laptops</h4>
+              <p class="font-ar text-[11px] text-slate-300">أجهزة الموظفين</p>
+            </div>
+            <div id="node-byod" onclick="selectItem('network', 'byod')" class="arch-node rounded-xl bg-slate-800/70 border border-slate-700 p-2.5">
+              <div class="flex items-center justify-between text-purple-400 mb-1"><i class="fa-solid fa-mobile-screen"></i><span class="text-[10px] font-bold">GUEST</span></div>
+              <h4 class="text-xs font-bold text-white">BYOD & Visitors</h4>
+              <p class="font-ar text-[11px] text-slate-300">هواتف الزوار</p>
+            </div>
+            <div id="node-iot" onclick="selectItem('network', 'iot')" class="arch-node rounded-xl bg-slate-800/70 border border-slate-700 p-2.5">
+              <div class="flex items-center justify-between text-teal-400 mb-1"><i class="fa-solid fa-video"></i><span class="text-[10px] font-bold">IoT</span></div>
+              <h4 class="text-xs font-bold text-white">CCTV & Printers</h4>
+              <p class="font-ar text-[11px] text-slate-300">الكاميرات والطابعات</p>
+            </div>
+            <div id="node-remote" onclick="selectItem('network', 'remote')" class="arch-node rounded-xl bg-slate-800/70 border border-slate-700 p-2.5">
+              <div class="flex items-center justify-between text-indigo-400 mb-1"><i class="fa-solid fa-house-laptop"></i><span class="text-[10px] font-bold">REMOTE</span></div>
+              <h4 class="text-xs font-bold text-white">VPN & Branches</h4>
+              <p class="font-ar text-[11px] text-slate-300">الفروع والعمل عن بُعد</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Access: NAC, LAN, VLAN -->
+        <div class="rounded-2xl bg-slate-900/90 border border-sky-900/60 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400"><i class="fa-solid fa-door-open mr-1"></i>2. Local Access & Segmentation</span>
+            <span class="font-ar text-xs text-slate-400">الوصول والشبكة المحلية</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div id="node-nac" onclick="selectItem('network', 'nac')" class="arch-node rounded-xl bg-emerald-950/30 border border-emerald-500/40 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">NAC</span><i class="fa-solid fa-id-card-clip text-emerald-400"></i></div>
+              <h4 class="text-xs font-bold text-white">Network Access Control</h4>
+              <p class="font-ar text-[11px] text-emerald-200">التحكم بالوصول للشبكة</p>
+            </div>
+            <div id="node-lan" onclick="selectItem('network', 'lan')" class="arch-node rounded-xl bg-slate-800/80 border border-sky-500/30 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">LAN / WLAN</span><i class="fa-solid fa-wifi text-sky-400"></i></div>
+              <h4 class="text-xs font-bold text-white">Switches & Wi-Fi</h4>
+              <p class="font-ar text-[11px] text-sky-200">الشبكة المحلية والواي فاي</p>
+            </div>
+            <div id="node-vlan" onclick="selectItem('network', 'vlan')" class="arch-node rounded-xl bg-slate-800/80 border border-indigo-500/40 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">VLANs</span><i class="fa-solid fa-layer-group text-indigo-400"></i></div>
+              <h4 class="text-xs font-bold text-white">Virtual LAN Isolation</h4>
+              <p class="font-ar text-[11px] text-indigo-200">الشبكات الافتراضية المعزولة</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Perimeter & WAN / SD-WAN -->
+        <div class="rounded-2xl bg-slate-900/90 border border-indigo-900/60 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400"><i class="fa-solid fa-route mr-1"></i>3. Perimeter Security & WAN / SD-WAN</span>
+            <span class="font-ar text-xs text-slate-400">جدار الحماية وربط الفروع</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div id="node-firewall" onclick="selectItem('network', 'firewall')" class="arch-node rounded-xl bg-rose-950/25 border border-rose-500/40 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">NGFW + DMZ</span><i class="fa-solid fa-fire-flame-curved text-rose-400"></i></div>
+              <h4 class="text-xs font-bold text-white">Firewall & DMZ</h4>
+              <p class="font-ar text-[11px] text-rose-200">جدار الحماية والمنطقة المحايدة</p>
+            </div>
+            <div id="node-wan" onclick="selectItem('network', 'wan')" class="arch-node rounded-xl bg-slate-800/80 border border-slate-700 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-slate-700 text-slate-200 text-[10px] font-bold">WAN / CAN / MAN</span><i class="fa-solid fa-globe text-blue-400"></i></div>
+              <h4 class="text-xs font-bold text-white">Wide Area & Network Types</h4>
+              <p class="font-ar text-[11px] text-blue-200">الشبكة الواسعة وأنواع الشبكات</p>
+            </div>
+            <div id="node-sdwan" onclick="selectItem('network', 'sdwan')" class="arch-node rounded-xl bg-indigo-950/40 border border-indigo-500/40 p-3">
+              <div class="flex items-center justify-between mb-1"><span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">SD-WAN</span><i class="fa-solid fa-shuffle text-indigo-400"></i></div>
+              <h4 class="text-xs font-bold text-white">Software-Defined WAN</h4>
+              <p class="font-ar text-[11px] text-indigo-200">الشبكة الواسعة الذكية</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- On-Prem & Cloud -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div id="node-onprem" onclick="selectItem('network', 'onprem')" class="arch-node rounded-2xl bg-gradient-to-b from-slate-900 to-amber-950/20 border border-amber-500/30 p-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase">On-Premises</span>
+              <i class="fa-solid fa-server text-amber-400"></i>
+            </div>
+            <h4 class="text-sm font-bold text-white">On-Premises Data Center</h4>
+            <p class="font-ar text-xs text-amber-200 mb-2">مركز البيانات الداخلي</p>
+            <p class="text-[11px] text-slate-400">Core Switches, Internal Firewalls, Active Directory, ERP & Local Databases</p>
+          </div>
+
+          <div id="node-cloud" onclick="selectItem('network', 'cloud')" class="arch-node rounded-2xl bg-gradient-to-b from-slate-900 to-sky-950/30 border border-sky-500/30 p-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold uppercase">Public & Hybrid Cloud</span>
+              <i class="fa-solid fa-cloud text-sky-400"></i>
+            </div>
+            <h4 class="text-sm font-bold text-white">Cloud Infrastructure & SaaS</h4>
+            <p class="font-ar text-xs text-sky-200 mb-2">البيئة السحابية والتطبيقات</p>
+            <p class="text-[11px] text-slate-400">Azure VNet / AWS VPC, Microsoft 365, Cloud WAF, Entra ID & ExpressRoute</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Inspector Container for Tab 2 -->
+      <div id="inspector-slot-network" class="xl:col-span-5 xl:sticky xl:top-28"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 3: PROXIES, LOAD BALANCERS & COOLIFY / TRAEFIK GATEWAY           -->
+  <!-- ===================================================================== -->
+  <div id="view-proxy" class="tab-view hidden flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 space-y-4">
+
+    <!-- Interactive Proxy & Coolify Simulator Bar -->
+    <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-bold text-amber-400">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Traffic Routing Simulator <span class="font-ar text-slate-300">(محاكي توجيه البروكسي و Coolify):</span></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="runProxySim('enterpriseLB')" id="proxysim-btn-enterpriseLB" class="proxysim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-scale-balanced text-amber-400 mr-1"></i>1. Enterprise L7 Load Balancer Flow
+          </button>
+          <button onclick="runProxySim('coolifyWeb')" id="proxysim-btn-coolifyWeb" class="proxysim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-cubes text-purple-400 mr-1"></i>2. Coolify + Traefik Web App Flow
+          </button>
+          <button onclick="runProxySim('coolifyDb')" id="proxysim-btn-coolifyDb" class="proxysim-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            <i class="fa-solid fa-database text-emerald-400 mr-1"></i>3. Coolify Private DB & TCP Proxy
+          </button>
+          <button onclick="clearProxySim()" id="proxysim-btn-reset" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition">
+            Reset
+          </button>
+        </div>
+      </div>
+      <div id="proxySimBanner" class="hidden mt-2.5 p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div id="proxySimTextEn" class="text-amber-200 font-medium"></div>
+          <div id="proxySimTextAr" dir="rtl" class="font-ar text-amber-300 font-semibold"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div class="xl:col-span-7 space-y-4">
+
+        <!-- Section A: Forward Proxy vs Reverse Proxy -->
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400"><i class="fa-solid fa-arrows-turn-to-dots mr-1.5"></i>1. Proxy Servers: Outbound Protection vs. Inbound Protection</span>
+            <span class="font-ar text-xs text-slate-400">خوادم البروكسي الأمامية والعكسية</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div id="node-forwardproxy" onclick="selectItem('proxy', 'forwardproxy')" class="arch-node rounded-xl bg-slate-800/80 border border-sky-500/35 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">Protects Clients</span>
+                <i class="fa-solid fa-user-shield text-sky-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">Forward Proxy Server</h4>
+              <p class="font-ar text-xs text-sky-300">البروكسي الأمامي (لحماية الموظفين)</p>
+              <p class="text-[11px] text-slate-400 mt-1">Sits in front of employees; filters websites, caches downloads & hides internal user IPs.</p>
+            </div>
+
+            <div id="node-reverseproxy" onclick="selectItem('proxy', 'reverseproxy')" class="arch-node rounded-xl bg-slate-800/80 border border-amber-500/35 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">Protects Servers</span>
+                <i class="fa-solid fa-server text-amber-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">Reverse Proxy Server</h4>
+              <p class="font-ar text-xs text-amber-300">البروكسي العكسي (لحماية السيرفرات)</p>
+              <p class="text-[11px] text-slate-400 mt-1">Sits in front of backend apps; handles HTTPS SSL, routes domains & hides internal ports.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section B: Enterprise Load Balancers -->
+        <div class="rounded-2xl bg-slate-900/90 border border-amber-900/50 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400"><i class="fa-solid fa-scale-balanced mr-1.5"></i>2. Enterprise Load Balancers (High Availability & Scaling)</span>
+            <span class="font-ar text-xs text-slate-400">موازنات الأحمال في شبكات المؤسسات</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div id="node-loadbalancer" onclick="selectItem('proxy', 'loadbalancer')" class="arch-node rounded-xl bg-amber-950/25 border border-amber-500/40 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">L4 & L7 LB</span>
+                <i class="fa-solid fa-code-branch text-amber-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Local Load Balancers (F5 / NGINX / HAProxy)</h4>
+              <p class="font-ar text-[11px] text-amber-200 mt-0.5">موازنات الأحمال المحلية (طبقة ٤ و ٧)</p>
+              <p class="text-[10px] text-slate-400 mt-1">Health checks, SSL offloading & traffic distribution</p>
+            </div>
+
+            <div id="node-gslb" onclick="selectItem('proxy', 'gslb')" class="arch-node rounded-xl bg-slate-800/80 border border-indigo-500/35 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">GSLB / DNS</span>
+                <i class="fa-solid fa-earth-americas text-indigo-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Global Server Load Balancing</h4>
+              <p class="font-ar text-[11px] text-indigo-200 mt-0.5">توزيع الأحمال الجغرافي بين المواقع</p>
+              <p class="text-[10px] text-slate-400 mt-1">Routes users to nearest Data Center or DR site</p>
+            </div>
+
+            <div id="node-lbalgos" onclick="selectItem('proxy', 'lbalgos')" class="arch-node rounded-xl bg-slate-800/80 border border-emerald-500/35 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">HA & Algorithms</span>
+                <i class="fa-solid fa-heart-circle-check text-emerald-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Routing Algorithms & HA Pairs</h4>
+              <p class="font-ar text-[11px] text-emerald-200 mt-0.5">خوارزميات التوزيع والتوافر العالي</p>
+              <p class="text-[10px] text-slate-400 mt-1">Round Robin, Least Connections & Active-Standby VIP</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section C: Coolify + Traefik Gateway Architecture -->
+        <div class="rounded-2xl bg-gradient-to-br from-slate-900 via-purple-950/30 to-slate-900 border border-purple-500/40 p-4 space-y-3 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-purple-300"><i class="fa-solid fa-cubes mr-1.5"></i>3. Coolify Platform & Traefik Gateway Architecture</span>
+            <span class="font-ar text-xs text-purple-300">كيف يدير Coolify الشبكة مع بوابة Traefik</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- Coolify Control Plane -->
+            <div id="node-coolifyctrl" onclick="selectItem('proxy', 'coolifyctrl')" class="arch-node rounded-xl bg-slate-900/90 border border-purple-500/40 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">Control Plane</span>
+                <i class="fa-solid fa-sliders text-purple-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Coolify Orchestrator & Docker Labels</h4>
+              <p class="font-ar text-[11px] text-purple-200">لوحة تحكم Coolify وملصقات Docker</p>
+              <p class="text-[10px] text-slate-400 mt-1">Attaches routing labels to containers; never sits in data path</p>
+            </div>
+
+            <!-- Traefik Gateway (coolify-proxy) -->
+            <div id="node-traefikgw" onclick="selectItem('proxy', 'traefikgw')" class="arch-node rounded-xl bg-slate-900/90 border border-cyan-500/40 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">coolify-proxy (80/443)</span>
+                <i class="fa-solid fa-door-closed text-cyan-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Traefik Edge Gateway & Auto-SSL</h4>
+              <p class="font-ar text-[11px] text-cyan-200">بوابة Traefik والشهادات التلقائية</p>
+              <p class="text-[10px] text-slate-400 mt-1">Watches Docker socket, auto-renews Let's Encrypt & routes Host()</p>
+            </div>
+
+            <!-- Shared Public Proxy Network -->
+            <div id="node-coolifynet" onclick="selectItem('proxy', 'coolifynet')" class="arch-node rounded-xl bg-slate-900/90 border border-sky-500/40 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">Docker Bridge: coolify</span>
+                <i class="fa-solid fa-diagram-project text-sky-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Shared Proxy Network (Zero Exposed App Ports)</h4>
+              <p class="font-ar text-[11px] text-sky-200">شبكة الحاويات المشتركة بدون كشف المنافذ</p>
+              <p class="text-[10px] text-slate-400 mt-1">Traefik forwards to container:3000 internally; port 3000 stays closed on host</p>
+            </div>
+
+            <!-- Private DB Network & TCP Proxy -->
+            <div id="node-coolifydbnet" onclick="selectItem('proxy', 'coolifydbnet')" class="arch-node rounded-xl bg-slate-900/90 border border-emerald-500/40 p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Isolated Backend & TCP</span>
+                <i class="fa-solid fa-database text-emerald-400"></i>
+              </div>
+              <h4 class="text-xs font-bold text-white">Private DB Network & Dedicated TCP Proxies</h4>
+              <p class="font-ar text-[11px] text-emerald-200">شبكة قواعد البيانات المعزولة وبروكسي TCP</p>
+              <p class="text-[10px] text-slate-400 mt-1">Postgres/Redis stay on isolated internal bridge; optional TCP proxy if made public</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Shared Inspector Container for Tab 3 -->
+      <div id="inspector-slot-proxy" class="xl:col-span-5 xl:sticky xl:top-28"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 4: BACKUP, SDS, TAPE LIBRARY & 15-MINUTE DISASTER RECOVERY       -->
+  <!-- ===================================================================== -->
+  <div id="view-dr" class="tab-view hidden flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 space-y-4">
+
+    <!-- Interactive 15-Minute Disaster Recovery Failover Timeline -->
+    <section class="rounded-2xl bg-gradient-to-r from-slate-900 via-rose-950/35 to-slate-900 border border-rose-500/40 p-4 shadow-xl space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-stopwatch text-rose-400"></i>
+            <span>How an Enterprise Recovers in ≤ 15 Minutes (Click any minute milestone to simulate!)</span>
+          </h3>
+          <p class="font-ar text-xs text-rose-300">كيف يعود النظام للعمل خلال ١٥ دقيقة فقط عند حدوث كارثة — اضغط على أي مرحلة زمنية</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-sky-300 font-bold">RPO: ~0–5 Min</span>
+          <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 font-bold">RTO: ≤ 15 Min</span>
+        </div>
+      </div>
+
+      <!-- 5 Timeline Steps -->
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+        <button onclick="selectDrStep(0)" id="dr-step-0" class="dr-step-btn text-left p-3 rounded-xl bg-rose-500/20 border border-rose-400 transition">
+          <div class="text-xs font-extrabold text-rose-300">T + 0 to 2 Min</div>
+          <div class="text-xs font-bold text-white mt-0.5">1. Outage Detection</div>
+          <div class="font-ar text-[11px] text-rose-200">اكتشاف الكارثة فوراً</div>
+        </button>
+
+        <button onclick="selectDrStep(1)" id="dr-step-1" class="dr-step-btn text-left p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-600 transition">
+          <div class="text-xs font-extrabold text-amber-400">T + 2 to 5 Min</div>
+          <div class="text-xs font-bold text-white mt-0.5">2. Storage Promotion</div>
+          <div class="font-ar text-[11px] text-slate-300">تفعيل نسخ التخزين (SDS)</div>
+        </button>
+
+        <button onclick="selectDrStep(2)" id="dr-step-2" class="dr-step-btn text-left p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-600 transition">
+          <div class="text-xs font-extrabold text-sky-400">T + 5 to 10 Min</div>
+          <div class="text-xs font-bold text-white mt-0.5">3. VM & App Boot</div>
+          <div class="font-ar text-[11px] text-slate-300">تشغيل السيرفرات والحاويات</div>
+        </button>
+
+        <button onclick="selectDrStep(3)" id="dr-step-3" class="dr-step-btn text-left p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-600 transition">
+          <div class="text-xs font-extrabold text-indigo-400">T + 10 to 13 Min</div>
+          <div class="text-xs font-bold text-white mt-0.5">4. GSLB & BGP Reroute</div>
+          <div class="font-ar text-[11px] text-slate-300">تحويل حركة الشبكة تلقائياً</div>
+        </button>
+
+        <button onclick="selectDrStep(4)" id="dr-step-4" class="dr-step-btn text-left p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-600 transition">
+          <div class="text-xs font-extrabold text-emerald-400">T + 13 to 15 Min</div>
+          <div class="text-xs font-bold text-white mt-0.5">5. Live & Verified</div>
+          <div class="font-ar text-[11px] text-slate-300">عودة الخدمة بالكامل</div>
+        </button>
+      </div>
+
+      <!-- Active Timeline Step Detail Box -->
+      <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="en-block space-y-1">
+          <div id="drStepTitleEn" class="text-xs font-bold text-rose-300 uppercase"></div>
+          <p id="drStepDescEn" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+        </div>
+        <div dir="rtl" class="ar-block font-ar space-y-1 border-t md:border-t-0 md:border-r border-slate-800 pt-2 md:pt-0 md:pr-3">
+          <div id="drStepTitleAr" class="text-xs font-bold text-rose-300"></div>
+          <p id="drStepDescAr" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main DR Components & Inspector Grid -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div class="xl:col-span-7 space-y-4">
+
+        <!-- Storage & Backup Infrastructure Components -->
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400"><i class="fa-solid fa-hard-drive mr-1.5"></i>Backup, Storage & DR Infrastructure Components (Click any card)</span>
+            <span class="font-ar text-xs text-slate-400">مكونات التخزين والنسخ الاحتياطي والتعافي</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- SDS -->
+            <div id="node-sds" onclick="selectItem('dr', 'sds')" class="arch-node rounded-xl bg-sky-950/30 border border-sky-500/40 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">SDS Cluster</span>
+                <i class="fa-solid fa-cubes-stacked text-sky-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">Software-Defined Storage (SDS)</h4>
+              <p class="font-ar text-xs text-sky-300">التخزين المعرّف بالبرمجيات (Ceph / vSAN)</p>
+              <p class="text-[11px] text-slate-400 mt-1">Pools standard server NVMe/SSD disks into self-healing, replicated storage.</p>
+            </div>
+
+            <!-- Dedicated Backup & Replication Network -->
+            <div id="node-backupnet" onclick="selectItem('dr', 'backupnet')" class="arch-node rounded-xl bg-indigo-950/30 border border-indigo-500/40 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">25G / 100G Isolated</span>
+                <i class="fa-solid fa-ethernet text-indigo-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">Dedicated Backup & DR Network</h4>
+              <p class="font-ar text-xs text-indigo-300">شبكة النسخ الاحتياطي والتكرار المعزولة</p>
+              <p class="text-[11px] text-slate-400 mt-1">Isolated high-speed VLAN/SAN fabric so backups never slow down production users.</p>
+            </div>
+
+            <!-- Immutable Backup Repository -->
+            <div id="node-immutable" onclick="selectItem('dr', 'immutable')" class="arch-node rounded-xl bg-emerald-950/30 border border-emerald-500/40 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Anti-Ransomware</span>
+                <i class="fa-solid fa-lock text-emerald-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">Immutable Backup Repository (WORM)</h4>
+              <p class="font-ar text-xs text-emerald-300">مستودع النسخ غير القابل للتعديل أو الحذف</p>
+              <p class="text-[11px] text-slate-400 mt-1">Write-Once-Read-Many storage; even hackers with admin rights cannot delete backups.</p>
+            </div>
+
+            <!-- Tape Library -->
+            <div id="node-tapelib" onclick="selectItem('dr', 'tapelib')" class="arch-node rounded-xl bg-amber-950/30 border border-amber-500/40 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">LTO-9 Air-Gapped</span>
+                <i class="fa-solid fa-tape text-amber-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">Robotic Tape Library (Offline Cold Storage)</h4>
+              <p class="font-ar text-xs text-amber-300">مكتبة الأشرطة المغناطيسية (عزل فيزيائي)</p>
+              <p class="text-[11px] text-slate-400 mt-1">Physical air-gap protection & 30-year archival compliance at ultra-low cost.</p>
+            </div>
+
+            <!-- 15-Min Failover & DR Site -->
+            <div id="node-failover15" onclick="selectItem('dr', 'failover15')" class="arch-node rounded-xl bg-rose-950/30 border border-rose-500/40 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">RTO ≤ 15 Min</span>
+                <i class="fa-solid fa-bolt-lightning text-rose-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">15-Min Automated DR Orchestration</h4>
+              <p class="font-ar text-xs text-rose-300">خطة التعافي التلقائي خلال ١٥ دقيقة</p>
+              <p class="text-[11px] text-slate-400 mt-1">Warm Standby site + Instant VM Recovery + Automated Runbooks & DNS failover.</p>
+            </div>
+
+            <!-- RPO / RTO & 3-2-1-1-0 Rule -->
+            <div id="node-rporto" onclick="selectItem('dr', 'rporto')" class="arch-node rounded-xl bg-purple-950/30 border border-purple-500/40 p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">3-2-1-1-0 Rule</span>
+                <i class="fa-solid fa-chart-line text-purple-400"></i>
+              </div>
+              <h4 class="text-sm font-bold text-white">RPO, RTO & The 3-2-1-1-0 Backup Rule</h4>
+              <p class="font-ar text-xs text-purple-300">مؤشرات RPO و RTO وقاعدة النسخ الذهبية</p>
+              <p class="text-[11px] text-slate-400 mt-1">3 copies, 2 media types, 1 offsite, 1 immutable/air-gapped, 0 recovery errors.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Shared Inspector Container for Tab 4 -->
+      <div id="inspector-slot-dr" class="xl:col-span-5 xl:sticky xl:top-28"></div>
+    </div>
+  </div>
+
+  <!-- REUSABLE INSPECTOR TEMPLATE (Cloned or moved into active tab slot) -->
+  <template id="inspectorTemplate">
+    <aside class="rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden">
+      <div class="p-4 sm:p-5 bg-gradient-to-r from-sky-950/80 via-slate-900 to-indigo-950/80 border-b border-slate-800">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="ins-badge inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 mb-2"></span>
+            <h2 class="ins-title-en text-lg sm:text-xl font-extrabold text-white leading-snug"></h2>
+            <h3 dir="rtl" class="ins-title-ar font-ar text-base sm:text-lg font-bold text-sky-400 mt-0.5"></h3>
+          </div>
+          <div class="ins-icon-box w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400 text-xl shrink-0"></div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <!-- 1. Simple Explanation -->
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-sky-400 uppercase tracking-wider">
+            <span class="en-block"><i class="fa-solid fa-circle-info mr-1.5"></i>What is it? (Simple Explanation)</span>
+            <span class="ar-block font-ar text-sm">ما هو؟ (شرح مبسط)</span>
+          </div>
+          <p class="ins-def-en en-block text-sm text-slate-200 leading-relaxed"></p>
+          <p dir="rtl" class="ins-def-ar ar-block font-ar text-sm text-slate-200 leading-relaxed border-t border-slate-800/80 pt-2"></p>
+        </div>
+
+        <!-- 2. Real-World Analogy -->
+        <div class="rounded-xl bg-amber-950/20 border border-amber-500/25 p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-amber-400 uppercase tracking-wider">
+            <span class="en-block"><i class="fa-solid fa-lightbulb mr-1.5"></i>Real-World Analogy</span>
+            <span class="ar-block font-ar text-sm">تشبيه من الواقع</span>
+          </div>
+          <p class="ins-analogy-en en-block text-xs sm:text-sm text-amber-100/90 leading-relaxed"></p>
+          <p dir="rtl" class="ins-analogy-ar ar-block font-ar text-xs sm:text-sm text-amber-200 leading-relaxed border-t border-amber-500/20 pt-2"></p>
+        </div>
+
+        <!-- 3. What It Includes -->
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between text-xs font-bold text-emerald-400 uppercase tracking-wider">
+            <span class="en-block"><i class="fa-solid fa-list-check mr-1.5"></i>What It Includes</span>
+            <span class="ar-block font-ar text-sm">مماذا يتكون؟ (المكونات)</span>
+          </div>
+          <ul class="ins-includes space-y-2"></ul>
+        </div>
+
+        <!-- 4. How It Connects / Works in Enterprise -->
+        <div class="rounded-xl bg-indigo-950/25 border border-indigo-500/30 p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-indigo-300 uppercase tracking-wider">
+            <span class="en-block"><i class="fa-solid fa-plug-circle-bolt mr-1.5"></i>How It Connects & Works</span>
+            <span class="ar-block font-ar text-sm">كيف يتصل ويعمل في الشبكة؟</span>
+          </div>
+          <p class="ins-connect-en en-block text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+          <p dir="rtl" class="ins-connect-ar ar-block font-ar text-xs sm:text-sm text-indigo-200 leading-relaxed border-t border-indigo-500/20 pt-2"></p>
+        </div>
+      </div>
+    </aside>
+  </template>
+
+  <script>
+    // =========================================================================
+    // COMPLETE BILINGUAL KNOWLEDGE BASE (NETWORK, PROXIES, COOLIFY, LOAD BALANCERS, DR)
+    // =========================================================================
+    const knowledgeBase = {
+      // --- TAB 2: NETWORK & SECURITY ---
+      nac: {
+        tab: 'network',
+        badge: "Access Control • بوابة الدخول",
+        titleEn: "NAC — Network Access Control",
+        titleAr: "التحكم في الوصول إلى الشبكة (NAC)",
+        icon: "fa-id-card-clip",
+        defEn: "NAC is the digital security guard at the entrance of the company network. Before any laptop, phone, or printer can talk to internal systems, NAC checks WHO the user is and WHETHER the device is healthy and compliant.",
+        defAr: "نظام NAC هو حارس الأمن عند بوابة شبكة الشركة. قبل السماح لأي لابتوب أو هاتف أو طابعة بالدخول، يتحقق النظام من هوية المستخدم ومن سلامة الجهاز (مثل تحديث النظام ومكافح الفيروسات).",
+        analogyEn: "Like airport passport control & baggage scan: even with a ticket, security checks your ID and scans your bag before letting you into the gate.",
+        analogyAr: "مثل أمن المطار والجوازات: حتى لو كان لديك تذكرة، يتم فحص هويتك وحقائبك للتأكد من سلامتها قبل السماح لك بالدخول.",
+        includes: [
+          { en: "802.1X Authentication (Certificates & User Login)", ar: "التحقق من الهوية عبر الشهادات الرقمية واسم المستخدم (802.1X)" },
+          { en: "Device Posture Check (Antivirus, OS patches, Encryption)", ar: "فحص صحة الجهاز (مكافح الفيروسات، التحديثات، التشفير)" },
+          { en: "Quarantine VLAN for infected or non-compliant devices", ar: "شبكة عزل (Quarantine) لوضع الأجهزة المصابة أو غير المطابقة" },
+          { en: "Guest Portal & MAC Profiling for IoT/Printers", ar: "بوابة تسجيل للضيوف والتعرف التلقائي على الطابعات والكاميرات" }
+        ],
+        connectEn: "When an endpoint plugs into a switch port or joins Wi-Fi, the switch pauses traffic and asks the NAC server (Cisco ISE / Aruba ClearPass). If approved, NAC assigns the right VLAN.",
+        connectAr: "عند توصيل أي جهاز بالكابل أو الواي فاي، يسأل المبدل (Switch) خادم NAC، وإذا كان الجهاز سليماً يضعه في شبكة VLAN المناسبة له."
+      },
+      pam: {
+        tab: 'network',
+        badge: "Identity & Privilege • إدارة الصلاحيات العليا",
+        titleEn: "PAM — Privileged Access Management",
+        titleAr: "إدارة الوصول المميز وحسابات الأدمن (PAM)",
+        icon: "fa-vault",
+        defEn: "PAM protects and controls 'super-user' accounts (Domain Admins, Root, Firewall & DB Admins) that hold full administrative control over enterprise infrastructure.",
+        defAr: "نظام PAM يحمي ويراقب الحسابات ذات الصلاحيات العليا (مثل مدراء السيرفرات وقواعد البيانات والشبكات) التي تملك مفاتيح التحكم الكامل بالأنظمة.",
+        analogyEn: "Like a bank vault with time-limited keys and video cameras: admins check out a temporary key for 1 hour, and every command is recorded.",
+        analogyAr: "مثل خزنة البنك بمفتاح مؤقت وكاميرات مراقبة: يطلب المهندس صلاحية مؤقتة لساعة واحدة ويتم تسجيل كل خطوة يقوم بها بالفيديو.",
+        includes: [
+          { en: "Encrypted Password Vault & Auto-Rotation", ar: "خزنة رقمية لحفظ كلمات المرور وتغييرها تلقائياً" },
+          { en: "Just-In-Time (JIT) Temporary Privilege Elevation", ar: "منح صلاحيات مؤقتة عند الحاجة فقط (Just-In-Time)" },
+          { en: "Session Video Recording & Keystroke Auditing", ar: "تسجيل جلسات العمل بالصوت والصورة ومراقبة الأوامر" },
+          { en: "MFA & Manager Approval Workflows", ar: "التحقق الثنائي وموافقة المدير قبل الدخول للأنظمة الحساسة" }
+        ],
+        connectEn: "IT admins connect to the PAM portal first; PAM opens an isolated jump session to On-Prem servers, firewalls, or Cloud consoles without revealing raw passwords.",
+        connectAr: "يتصل المهندس ببوابة PAM أولاً، ثم يفتح النظام جلسة آمنة ومعزولة للسيرفرات أو السحابة دون إظهار كلمة المرور الحقيقية."
+      },
+      noc: {
+        tab: 'network',
+        badge: "24/7 Operations • مراقبة الأداء والاتصال",
+        titleEn: "NOC — Network Operations Center",
+        titleAr: "مركز عمليات الشبكة (NOC)",
+        icon: "fa-heart-pulse",
+        defEn: "The NOC is the 24/7 engineering command center ensuring the network stays UP, FAST, and RELIABLE—fixing link drops, bandwidth congestion, and hardware faults.",
+        defAr: "فريق وغرفة تحكم تعمل 24/7 لضمان بقاء الشبكة متصلة وسريعة ومستقرة بدون انقطاع، وإصلاح الأعطال وبطء الخطوط.",
+        analogyEn: "Like air traffic control & aircraft mechanics making sure every flight runs smoothly and engines never overheat.",
+        analogyAr: "مثل برج المراقبة وفريق صيانة الطائرات لضمان سير الرحلات في موعدها دون أعطال فنية.",
+        includes: [
+          { en: "Real-Time Uptime & Latency Monitoring (SNMP, NetFlow)", ar: "مراقبة توفر الشبكة وسرعة الاستجابة لحظة بلحظة" },
+          { en: "Bandwidth & WAN Link Utilization Dashboards", ar: "لوحات مراقبة استهلاك الإنترنت وضغط البيانات" },
+          { en: "ISP & Telecom Carrier Escalation", ar: "التواصل مع شركات الاتصالات عند انقطاع خطوط الربط" },
+          { en: "Firmware Upgrades & Capacity Planning", ar: "تحديث أجهزة الشبكة والتخطيط للتوسع" }
+        ],
+        connectEn: "Switches, routers, SD-WAN appliances, and cloud gateways stream health metrics (CPU, link status) to NOC dashboards.",
+        connectAr: "ترسل المبدلات والموجهات وأجهزة SD-WAN تقارير مستمرة عن حالتها إلى شاشات المراقبة في مركز NOC."
+      },
+      soc: {
+        tab: 'network',
+        badge: "24/7 Cyber Defense • الحماية الأمنية",
+        titleEn: "SOC — Security Operations Center",
+        titleAr: "مركز العمليات الأمنية (SOC)",
+        icon: "fa-shield-virus",
+        defEn: "The SOC is the 24/7 cybersecurity defense team watching for hackers, ransomware, phishing, and suspicious logins to detect and contain attacks immediately.",
+        defAr: "فريق الأمن السيبراني الذي يراقب الشبكة على مدار الساعة لاكتشاف الهجمات الإلكترونية والفيروسات ومحاولات الاختراق والتصدي لها فوراً.",
+        analogyEn: "Like security guards watching CCTV alarms for intruders, while NOC makes sure the building's electricity and AC stay on.",
+        analogyAr: "مثل حراس الأمن وكاميرات المراقبة الذين يبحثون عن المتسللين، بينما يهتم NOC ببقاء الكهرباء والتكييف يعملان.",
+        includes: [
+          { en: "SIEM Log Correlation & Threat Detection", ar: "نظام تحليل السجلات الأمنية وربط الأحداث المشبوهة (SIEM)" },
+          { en: "EDR / XDR Endpoint Isolation & Malware Containment", ar: "مراقبة الأجهزة الطرفية وعزل أي جهاز مصاب فوراً" },
+          { en: "Incident Response & Threat Hunting", ar: "الاستجابة السريعة للحوادث الأمنية والبحث عن التهديدات" },
+          { en: "Firewall, Cloud & Identity Anomaly Alerts", ar: "تنبيهات محاولات الدخول غير المصرح بها" }
+        ],
+        connectEn: "Endpoints, Firewalls, NAC, PAM, and Cloud platforms send security logs to the SOC's SIEM for real-time threat response.",
+        connectAr: "ترسل جميع الأجهزة وجدران الحماية وأنظمة NAC وPAM والسحابة سجلاتها الأمنية إلى منصة SIEM في مركز SOC."
+      },
+      lan: {
+        tab: 'network',
+        badge: "Local Network • الشبكة المحلية",
+        titleEn: "LAN & WLAN — Local Area Network & Wi-Fi",
+        titleAr: "الشبكة المحلية واللاسلكية (LAN & WLAN)",
+        icon: "fa-wifi",
+        defEn: "A LAN connects computers, printers, and servers inside a single building at high speed. WLAN (Wireless LAN) provides Wi-Fi connectivity across the office.",
+        defAr: "الشبكة المحلية (LAN) تربط الأجهزة داخل مبنى واحد بسرعة عالية جداً، و WLAN هي النسخة اللاسلكية (الواي فاي) منها.",
+        analogyEn: "Like the internal hallways and intercom system inside an office building—fast, private, and local.",
+        analogyAr: "مثل الممرات الداخلية ونظام الاتصال الداخلي داخل مبنى واحد؛ سريعة ومباشرة.",
+        includes: [
+          { en: "Access & Distribution Switches (Ethernet / PoE)", ar: "مبدلات الشبكة (Switches) التي توصل الكابلات وتغذي الأجهزة بالطاقة" },
+          { en: "Cat6A Copper & Fiber Optic Cabling", ar: "الكابلات الشبكية النحاسية والألياف الضوئية" },
+          { en: "Wireless Access Points (APs) & Wi-Fi Controllers", ar: "نقاط توزيع الواي فاي ووحدات التحكم اللاسلكية" }
+        ],
+        connectEn: "Desktops and IP phones plug into switch ports, while laptops and phones connect via Wi-Fi Access Points linked to those switches.",
+        connectAr: "تتصل الأجهزة المكتبية بمنافذ المبدلات، بينما تتصل أجهزة اللابتوب والهواتف لاسلكياً عبر نقاط الواي فاي."
+      },
+      vlan: {
+        tab: 'network',
+        badge: "Segmentation • تقسيم الشبكة الافتراضي",
+        titleEn: "VLAN — Virtual Local Area Network",
+        titleAr: "الشبكة المحلية الافتراضية (VLAN)",
+        icon: "fa-layer-group",
+        defEn: "A VLAN splits ONE physical switch infrastructure into multiple isolated virtual networks so staff, cameras, and guests cannot see each other's traffic.",
+        defAr: "تقنية تقسم المبدل الفيزيائي الواحد إلى عدة شبكات افتراضية معزولة تماماً بحيث لا ترى أجهزة الموظفين والكاميرات والضيوف بعضها البعض.",
+        analogyEn: "Like dividing one open office floor with soundproof glass walls into separate rooms (Finance, Guest Lobby, Security).",
+        analogyAr: "مثل تقسيم طابق واحد إلى غرف مستقلة بجدران عازلة (غرفة المالية، صالة الزوار، غرفة الكاميرات).",
+        includes: [
+          { en: "VLAN 10: Corporate Staff Workstations", ar: "شبكة VLAN خاصة بأجهزة الموظفين" },
+          { en: "VLAN 20: IoT, CCTV Cameras & VoIP Phones", ar: "شبكة VLAN خاصة بالكاميرات والهواتف الشبكية" },
+          { en: "VLAN 50: Internal Servers & Databases", ar: "شبكة VLAN معزولة للسيرفرات وقواعد البيانات" },
+          { en: "VLAN 99: Guest Wi-Fi (Internet-only)", ar: "شبكة VLAN للضيوف تمنحهم إنترنت فقط" }
+        ],
+        connectEn: "Switches tag packets with 802.1Q VLAN IDs; traffic only crosses between VLANs if allowed by a Firewall or Layer-3 Router.",
+        connectAr: "يضع المبدل علامة رقمية على بيانات كل جهاز، ولا تنتقل البيانات بين شبكات VLAN إلا عبر جدار حماية."
+      },
+      wan: {
+        tab: 'network',
+        badge: "Wide Area & Types • الشبكات الواسعة",
+        titleEn: "WAN & Other Enterprise Network Types (CAN, MAN, PAN)",
+        titleAr: "الشبكة الواسعة (WAN) وأنواع الشبكات الأخرى",
+        icon: "fa-globe",
+        defEn: "A WAN connects distant offices, data centers, and cloud regions across cities or countries. Other types include CAN (Campus), MAN (City), and PAN (Personal).",
+        defAr: "الشبكة الواسعة (WAN) تربط الفروع ومراكز البيانات عبر المدن والدول. وتشمل الأنواع الأخرى CAN (الحرم) و MAN (المدينة) و PAN (الشخصية).",
+        analogyEn: "LAN is neighborhood streets, CAN is a university campus, MAN is city highways, and WAN is international airlines.",
+        analogyAr: "LAN هي شوارع الحي، و CAN شبكة حرم جامعي، و MAN طرق المدينة، و WAN خطوط الطيران بين الدول.",
+        includes: [
+          { en: "WAN: City-to-city / Global links (MPLS, Leased Lines, Fiber)", ar: "WAN: تربط الفروع بين المدن والدول" },
+          { en: "CAN (Campus Area Network): Multiple buildings in one HQ/University", ar: "CAN: تربط عدة مبانٍ متجاورة في مقر واحد" },
+          { en: "MAN (Metropolitan Area Network): High-speed fiber across one city", ar: "MAN: تربط مواقع المؤسسة داخل مدينة واحدة" },
+          { en: "PAN (Personal Area Network): Short-range Bluetooth / USB around one person", ar: "PAN: اتصال قصير المدى حول الفرد مثل البلوتوث" }
+        ],
+        connectEn: "Perimeter routers and firewalls connect site LANs to carrier circuits (MPLS, Fiber Internet, 5G) across the WAN.",
+        connectAr: "تربط الموجهات وجدران الحماية الشبكة المحلية بخطوط شركات الاتصالات لنقل البيانات عبر WAN."
+      },
+      sdwan: {
+        tab: 'network',
+        badge: "Smart Transport • الشبكة الواسعة الذكية",
+        titleEn: "SD-WAN — Software-Defined WAN",
+        titleAr: "الشبكة الواسعة المعرّفة بالبرمجيات (SD-WAN)",
+        icon: "fa-shuffle",
+        defEn: "SD-WAN is a smart software controller that bonds multiple WAN connections (Fiber, Broadband, 5G, MPLS) and dynamically routes each app over the fastest link.",
+        defAr: "تقنية ذكية تدير عدة خطوط اتصال معاً (ألياف ضوئية، إنترنت عادي، 5G، MPLS) وتختار تلقائياً المسار الأسرع والأكثر استقراراً لكل تطبيق.",
+        analogyEn: "Like Google Maps / Waze for network traffic: if one road has an accident, traffic instantly reroutes onto a clear express lane.",
+        analogyAr: "مثل خرائط جوجل لحركة البيانات: إذا حدث انقطاع في طريق، تُحوّل البيانات فوراً إلى مسار بديل سريع دون انقطاع.",
+        includes: [
+          { en: "Centralized Orchestrator (Manage 100s of branches from one screen)", ar: "وحدة تحكم مركزية لإدارة مئات الفروع من شاشة واحدة" },
+          { en: "Application-Aware Routing (Prioritizes Voice/Video/ERP)", ar: "توجيه ذكي يعطي الأولوية للاجتماعات وأنظمة العمل" },
+          { en: "Zero-Touch Provisioning & Built-in IPsec Encryption", ar: "تشغيل تلقائي للفروع الجديدة مع تشفير كامل للبيانات" }
+        ],
+        connectEn: "SD-WAN appliances sit at HQ, Branches, and Cloud VNets, forming encrypted tunnels over multiple ISP links.",
+        connectAr: "توضع أجهزة SD-WAN في المقر الرئيسي والفروع والسحابة لتكوين أنفاق مشفرة فوق عدة خطوط إنترنت."
+      },
+      firewall: {
+        tab: 'network',
+        badge: "Perimeter Security • جدار الحماية والمنطقة المحايدة",
+        titleEn: "Next-Gen Firewall (NGFW) & DMZ",
+        titleAr: "جدار الحماية المتقدم (NGFW) والمنطقة منزوعة السلاح (DMZ)",
+        icon: "fa-fire-flame-curved",
+        defEn: "The Firewall inspects all traffic entering or leaving the enterprise and blocks attacks. The DMZ is an isolated buffer zone for public-facing web servers.",
+        defAr: "جدار الحماية يفحص كل البيانات الداخلة والخارجة ويمنع الهجمات، بينما DMZ هي منطقة عازلة توضع فيها السيرفرات العامة مثل موقع الشركة.",
+        analogyEn: "Like a castle gatehouse with guards (Firewall) and an outer courtyard (DMZ) where visitors interact without entering the royal vault.",
+        analogyAr: "مثل بوابة القلعة المحروسة (جدار الحماية) والفناء الخارجي (DMZ) الذي يزوره الجمهور دون الوصول لداخل القلعة.",
+        includes: [
+          { en: "Deep Packet Inspection, IPS & Anti-Malware", ar: "فحص عميق لحزم البيانات ونظام منع الاختراق (IPS)" },
+          { en: "DMZ Subnet (Public Web Servers & Reverse Proxies)", ar: "شبكة DMZ لاستضافة المواقع العامة بأمان" },
+          { en: "Site-to-Site & Remote User VPN Termination", ar: "نقطة اتصال مشفرة للموظفين عن بُعد" }
+        ],
+        connectEn: "All traffic crossing between internal VLANs, the Internet, DMZ, and Cloud tunnels passes through NGFW security policies.",
+        connectAr: "تمر جميع البيانات بين الشبكات الداخلية والإنترنت والسحابة عبر جدار الحماية لتطبيق قواعد الأمان."
+      },
+      onprem: {
+        tab: 'network',
+        badge: "Private Infrastructure • مركز البيانات الداخلي",
+        titleEn: "On-Premises Data Center",
+        titleAr: "مركز البيانات الداخلي (On-Premises)",
+        icon: "fa-server",
+        defEn: "The company's own server room or data center where physical servers, storage, and sensitive local databases are owned and operated directly by internal IT.",
+        defAr: "غرفة السيرفرات الخاصة بالشركة حيث تمتلك الخوادم وأنظمة التخزين وقواعد البيانات الحساسة وتديرها بنفسها بالكامل.",
+        analogyEn: "Like owning your own house and private generator: full physical control, while managing power, cooling, and security yourself.",
+        analogyAr: "مثل امتلاك منزلك الخاص ومولد الكهرباء الخاص بك: تحكم كامل بكل شيء داخله.",
+        includes: [
+          { en: "Core Switches & Internal East-West Data Center Firewall", ar: "المبدلات الرئيسية وجدار الحماية الداخلي لحماية السيرفرات" },
+          { en: "ERP, Core Banking / HR Systems & Local SQL/Oracle DBs", ar: "أنظمة تخطيط الموارد (ERP) وقواعد البيانات الحساسة" },
+          { en: "Active Directory (AD), DNS, DHCP & Internal PKI", ar: "خوادم إدارة الهوية والصلاحيات (Active Directory)" }
+        ],
+        connectEn: "Endpoints connect via HQ LAN or Branch SD-WAN tunnels through the Internal Firewall to reach On-Prem applications.",
+        connectAr: "تصل الأجهزة إلى السيرفرات الداخلية عبر الشبكة المحلية أو أنفاق SD-WAN مروراً بجدار الحماية الداخلي."
+      },
+      cloud: {
+        tab: 'network',
+        badge: "Cloud Environment • البيئة السحابية",
+        titleEn: "Cloud Infrastructure (IaaS/PaaS) & SaaS",
+        titleAr: "البنية التحتية السحابية والتطبيقات السحابية (Cloud)",
+        icon: "fa-cloud",
+        defEn: "Servers, virtual networks, and applications hosted on global cloud providers (Azure, AWS, Google Cloud, Microsoft 365) accessed over encrypted links.",
+        defAr: "خوادم وتطبيقات مستضافة لدى مزودي الخدمات السحابية العالميين (مثل Azure و AWS و Microsoft 365) ويتم الوصول إليها عبر قنوات مشفرة.",
+        analogyEn: "Like renting scalable modern apartments and using city utilities instead of building your own power plant.",
+        analogyAr: "مثل استئجار مبانٍ جاهزة ومرنة واستخدام شبكة الكهرباء العامة بدلاً من بناء محطة خاصة.",
+        includes: [
+          { en: "Cloud Virtual Network (Azure VNet / AWS VPC)", ar: "الشبكة الافتراضية السحابية (VNet / VPC)" },
+          { en: "SaaS Apps (Microsoft 365, Teams, Salesforce)", ar: "التطبيقات الجاهزة (SaaS) مثل البريد السحابي و Teams" },
+          { en: "Cloud WAF, Entra ID (SSO) & ExpressRoute / Direct Connect", ar: "أمن السحابة وتسجيل الدخول الموحد وخطوط الربط الخاصة" }
+        ],
+        connectEn: "Endpoints reach SaaS via SD-WAN local internet breakout and reach private Cloud VNets via encrypted VPN or ExpressRoute.",
+        connectAr: "تصل الأجهزة لتطبيقات SaaS عبر الإنترنت الآمن، وتصل للخوادم السحابية الخاصة عبر نفق مشفر أو خط ExpressRoute."
+      },
+      endpoints: {
+        tab: 'network',
+        badge: "Edge Devices • أجهزة الموظفين",
+        titleEn: "Corporate Endpoints (Laptops & PCs)",
+        titleAr: "الأجهزة الطرفية للموظفين (Laptops & PCs)",
+        icon: "fa-laptop",
+        defEn: "Company-owned laptops and desktops equipped with security agents, disk encryption, and digital certificates.",
+        defAr: "أجهزة اللابتوب والكمبيوتر المملوكة للشركة والمجهزة ببرامج الحماية والتشفير وشهادات الأمان.",
+        analogyEn: "Like an official employee badge + company car trusted to enter secure zones after verification.",
+        analogyAr: "مثل بطاقة العمل الرسمية وسيارة الشركة المعتمدة للدخول بعد التحقق.",
+        includes: [
+          { en: "EDR Security Agent monitored 24/7 by SOC", ar: "برنامج الحماية المتقدم (EDR) المراقب من فريق SOC" },
+          { en: "MDM / Intune Compliance & BitLocker Encryption", ar: "إدارة الأجهزة وتشفير البيانات بالكامل" },
+          { en: "802.1X Certificate for automatic NAC approval", ar: "شهادة رقمية للتعريف التلقائي أمام نظام NAC" }
+        ],
+        connectEn: "Connects to LAN/Wi-Fi -> verified by NAC -> placed in Staff VLAN -> routed to On-Prem & Cloud apps.",
+        connectAr: "تتصل بالشبكة -> يفحصها NAC -> توضع في شبكة الموظفين VLAN -> تصل للتطبيقات."
+      },
+      byod: {
+        tab: 'network',
+        badge: "Untrusted Edge • أجهزة الزوار",
+        titleEn: "BYOD & Guest Devices",
+        titleAr: "الأجهزة الشخصية (BYOD) وأجهزة الزوار",
+        icon: "fa-mobile-screen",
+        defEn: "Personal phones or visitor laptops not fully managed by company IT, placed in strictly isolated networks.",
+        defAr: "الهواتف الشخصية أو أجهزة الزوار التي لا تتحكم بها الشركة بالكامل، لذا تُعزل في شبكات منفصلة تماماً.",
+        analogyEn: "Like visitors staying in the reception guest lounge—they get Wi-Fi, never access to the server room.",
+        analogyAr: "مثل الزوار في صالة الاستقبال؛ يحصلون على الإنترنت دون أي وصول لأنظمة الشركة.",
+        includes: [
+          { en: "Captive Portal Login (OTP / Sponsor Approval)", ar: "بوابة دخول للضيوف برمز تحقق أو موافقة المضيف" },
+          { en: "Isolated Guest VLAN (Internet-only)", ar: "شبكة VLAN معزولة تمنع الوصول لأي خادم داخلي" }
+        ],
+        connectEn: "Joins Guest Wi-Fi -> NAC redirects to portal -> placed in Guest VLAN -> straight to Internet.",
+        connectAr: "تتصل بواي فاي الضيوف -> يوجهها NAC لبوابة التسجيل -> تخرج للإنترنت مباشرة."
+      },
+      iot: {
+        tab: 'network',
+        badge: "Smart Devices • إنترنت الأشياء والكاميرات",
+        titleEn: "IoT, CCTV Cameras, Printers & VoIP Phones",
+        titleAr: "أجهزة إنترنت الأشياء والكاميرات والطابعات",
+        icon: "fa-video",
+        defEn: "Smart hardware like security cameras, badge readers, printers, and desk phones that cannot run antivirus software and must be isolated.",
+        defAr: "الأجهزة الذكية مثل كاميرات المراقبة والطابعات وهواتف المكاتب التي لا تقبل مكافح فيروسات وتحتاج لعزل شبكي.",
+        analogyEn: "Like building alarms and elevators running on their own dedicated electrical circuit.",
+        analogyAr: "مثل أجهزة الإنذار والمصاعد التي تعمل على دائرة مستقلة ومحمية.",
+        includes: [
+          { en: "IP Cameras, Badge Readers & HVAC Sensors", ar: "كاميرات المراقبة وأجهزة البصمة وحساسات المبنى" },
+          { en: "VoIP Desk Phones & Network Printers", ar: "هواتف المكاتب الشبكية والطابعات" }
+        ],
+        connectEn: "Plugs into PoE switch -> NAC profiles MAC -> assigns to IoT/Voice VLAN -> restricted by firewall.",
+        connectAr: "تتصل بالمبدل -> يتعرف عليها NAC -> توضع في IoT VLAN مقيدة."
+      },
+      remote: {
+        tab: 'network',
+        badge: "Distributed Workforce • الفروع والعمل عن بُعد",
+        titleEn: "Remote Workers (VPN / ZTNA) & Branch Offices",
+        titleAr: "العمل عن بُعد (VPN) والفروع الخارجية",
+        icon: "fa-house-laptop",
+        defEn: "Employees working from home or branch offices connecting securely to HQ and Cloud over encrypted tunnels.",
+        defAr: "الموظفون عن بُعد ومكاتب الفروع الذين يتصلون بالمقر الرئيسي والسحابة عبر قنوات مشفرة وآمنة.",
+        analogyEn: "Like an armored courier tunnel linking a satellite branch directly to headquarters.",
+        analogyAr: "مثل نفق آمن يربط الفرع الصغير بالمركز الرئيسي مباشرة.",
+        includes: [
+          { en: "VPN / Zero Trust Network Access (ZTNA) with MFA", ar: "اتصال VPN أو ZTNA مشفر مع التحقق الثنائي" },
+          { en: "Branch SD-WAN Appliance with Dual ISP Links", ar: "جهاز SD-WAN في الفرع بخطي إنترنت احتياطيين" }
+        ],
+        connectEn: "Remote laptops use VPN/ZTNA; branch offices connect continuously via SD-WAN tunnels.",
+        connectAr: "يتصل الموظف عن بُعد عبر VPN، وتتصل الفروع بشكل دائم عبر SD-WAN."
+      },
+
+      // --- TAB 3: PROXIES, LOAD BALANCERS & COOLIFY / TRAEFIK ---
+      forwardproxy: {
+        tab: 'proxy',
+        badge: "Outbound Proxy • البروكسي الأمامي",
+        titleEn: "Forward Proxy Server (Client-Side Intermediary)",
+        titleAr: "خادم البروكسي الأمامي (Forward Proxy)",
+        icon: "fa-user-shield",
+        defEn: "A Forward Proxy sits in front of internal employees. When a staff member visits a website, the request goes to the Forward Proxy first, which checks security policies and fetches the website on the user's behalf.",
+        defAr: "البروكسي الأمامي يقف أمام أجهزة الموظفين. عندما يطلب الموظف موقعاً على الإنترنت، يمر الطلب عبر البروكسي أولاً لفحص الأمان وجلب الصفحة نيابة عن المستخدم.",
+        analogyEn: "Like a personal assistant who checks every store before buying something for you—blocking unsafe shops and remembering frequent orders.",
+        analogyAr: "مثل المساعد الشخصي الذي يفحص المتاجر قبل الشراء لك؛ يمنع المتاجر المشبوهة ويحفظ الطلبات المتكررة.",
+        includes: [
+          { en: "Web Content & URL Filtering (Blocks phishing & malware sites)", ar: "تصفية المحتوى وحظر المواقع الضارة أو غير المصرح بها" },
+          { en: "Client IP Masking (External sites only see the proxy IP)", ar: "إخفاء عناوين IP الداخلية للموظفين عن الإنترنت" },
+          { en: "Web Caching & Bandwidth Optimization", ar: "تخزين الملفات المتكررة مؤقتاً لتسريع الإنترنت وتوفير السعة" },
+          { en: "Outbound SSL Inspection & DLP (Data Loss Prevention)", ar: "فحص البيانات الصادرة لمنع تسريب ملفات الشركة" }
+        ],
+        connectEn: "Employee browsers (via PAC file or transparent firewall rule) send outbound HTTP/HTTPS requests to the Forward Proxy (e.g., Squid, Zscaler, Blue Coat) before reaching the internet.",
+        connectAr: "ترسل متصفحات الموظفين طلبات الإنترنت إلى خادم Forward Proxy الذي يفحصها قبل السماح بخروجها إلى الإنترنت."
+      },
+      reverseproxy: {
+        tab: 'proxy',
+        badge: "Inbound Proxy • البروكسي العكسي",
+        titleEn: "Reverse Proxy Server (Server-Side Gateway)",
+        titleAr: "خادم البروكسي العكسي (Reverse Proxy)",
+        icon: "fa-server",
+        defEn: "A Reverse Proxy sits in front of backend web servers or containers. External users connect to the Reverse Proxy on port 443, and it forwards each request to the right internal server based on domain name or URL path.",
+        defAr: "البروكسي العكسي يقف أمام السيرفرات الداخلية أو الحاويات. يتصل المستخدمون الخارجيون به على منفذ 443، فيقوم بتوجيه كل طلب إلى السيرفر الداخلي الصحيح حسب اسم النطاق.",
+        analogyEn: "Like a corporate building receptionist: visitors only see the front desk, and the receptionist directs them to the right internal office without revealing private room keys.",
+        analogyAr: "مثل موظف الاستقبال في برج تجاري: يرى الزوار مكتب الاستقبال فقط، وهو يوجههم للمكتب الداخلي المناسب دون كشف تفاصيل المبنى.",
+        includes: [
+          { en: "Domain & Path Routing (app1.com → Container A, api.app1.com → Container B)", ar: "التوجيه حسب اسم النطاق أو المسار إلى السيرفر المناسب" },
+          { en: "Centralized SSL / TLS Termination (HTTPS Certificates)", ar: "إدارة شهادات التشفير HTTPS في نقطة مركزية واحدة" },
+          { en: "Port Hiding (Exposes only 80/443 instead of :3000, :8080, :9000)", ar: "إخفاء المنافذ الداخلية (يفتح 80/443 فقط ويخفي :3000 و :8080)" },
+          { en: "Compression (Gzip/Brotli), Caching & Security Headers", ar: "ضغط البيانات وتسريع الاستجابة وإضافة رؤوس الحماية" }
+        ],
+        connectEn: "Public DNS points to the Reverse Proxy (Traefik, Nginx, Caddy, Cloudflare); the proxy forwards requests over an internal private network to backend apps.",
+        connectAr: "يشير DNS العام إلى البروكسي العكسي (مثل Traefik أو Nginx)، الذي يمرر الطلبات عبر شبكة داخلية معزولة إلى التطبيقات."
+      },
+      loadbalancer: {
+        tab: 'proxy',
+        badge: "Enterprise Traffic Distribution • موازن الأحمال",
+        titleEn: "Enterprise Load Balancers (L4 Transport vs. L7 Application)",
+        titleAr: "موازنات الأحمال في المؤسسات (طبقة ٤ وطبقة ٧)",
+        icon: "fa-scale-balanced",
+        defEn: "A Load Balancer distributes incoming user traffic across multiple backend servers so no single server gets overloaded—and if one server crashes, traffic automatically shifts to healthy servers with zero downtime.",
+        defAr: "موازن الأحمال يوزع طلبات المستخدمين على عدة سيرفرات خلفية حتى لا ينهار سيرفر واحد بسبب الضغط، وإذا تعطل أحد السيرفرات يحوّل الزوار فوراً للسيرفرات السليمة.",
+        analogyEn: "Like a supermarket manager directing shoppers to open cashier lanes—and immediately closing a lane if a register breaks down.",
+        analogyAr: "مثل مشرف الكاشير في السوبرماركت الذي يوزع المتسوقين على المسارات المفتوحة ويغلق أي مسار يتعطل فوراً.",
+        includes: [
+          { en: "Layer 4 (Transport) LB: Ultra-fast routing using IP + TCP/UDP Port (no packet inspection)", ar: "موازن الطبقة الرابعة (L4): توجيه فائق السرعة بناءً على IP والمنفذ فقط" },
+          { en: "Layer 7 (Application) LB: Smart routing inspecting HTTP URLs, Cookies, Headers & API paths", ar: "موازن الطبقة السابعة (L7): توجيه ذكي يفحص الروابط والكوكيز ونوع الطلب" },
+          { en: "Active Health Checks (Pings / HTTP /health every 5 seconds to drop dead servers)", ar: "فحص صحة السيرفرات كل بضع ثوانٍ لاستبعاد أي سيرفر متعطل تلقائياً" },
+          { en: "SSL Offloading & WAF (Web Application Firewall) Integration", ar: "فك تشفير SSL لتخفيف الحمل عن السيرفرات مع دمج حماية WAF" }
+        ],
+        connectEn: "Deployed in DMZ or Data Center Core (e.g., F5 BIG-IP, Citrix NetScaler, HAProxy, AWS ALB) sitting between the Firewall and App/Web Server farms.",
+        connectAr: "يوضع في منطقة DMZ أو قلب مركز البيانات (مثل F5 أو HAProxy أو AWS ALB) بين جدار الحماية ومجموعة السيرفرات."
+      },
+      gslb: {
+        tab: 'proxy',
+        badge: "Multi-Site Traffic • التوزيع الجغرافي",
+        titleEn: "GSLB — Global Server Load Balancing",
+        titleAr: "توزيع الأحمال الجغرافي بين مراكز البيانات (GSLB)",
+        icon: "fa-earth-americas",
+        defEn: "GSLB distributes users across multiple geographic Data Centers or Cloud regions using intelligent DNS responses—sending users to the closest site or failing over to a Disaster Recovery site automatically.",
+        defAr: "يقوم GSLB بتوزيع المستخدمين بين مراكز بيانات مختلفة جغرافياً أو مناطق سحابية متعددة عبر DNS الذكي، حيث يوجه المستخدم لأقرب موقع أو ينقله لموقع التعافي عند الطوارئ.",
+        analogyEn: "Like calling a national bank hotline and being automatically connected to the nearest open branch in your city.",
+        analogyAr: "مثل الاتصال برقم خدمة العملاء الموحد ليتم تحويلك تلقائياً إلى أقرب فرع مفتوح في مدينتك.",
+        includes: [
+          { en: "Geo-Proximity Routing (Middle East users → UAE DC, Europe users → Frankfurt DC)", ar: "التوجيه الجغرافي لأقرب مركز بيانات لتقليل التأخير (Latency)" },
+          { en: "Cross-Site Health Monitoring & Automated DR Failover", ar: "مراقبة سلامة مراكز البيانات والتحويل التلقائي لموقع الطوارئ" },
+          { en: "Active-Active or Active-Passive Multi-Region Traffic Split", ar: "توزيع الحمل بنمط نشط-نشط أو نشط-احتياطي بين المواقع" }
+        ],
+        connectEn: "Acts as an authoritative smart DNS layer that monitors local Load Balancers in each data center and returns the healthy site's VIP address.",
+        connectAr: "يعمل كطبقة DNS ذكية تراقب موازنات الأحمال في كل مركز بيانات وتعطي المستخدم عنوان الموقع السليم."
+      },
+      lbalgos: {
+        tab: 'proxy',
+        badge: "Algorithms & HA • خوارزميات التوزيع والتوافر",
+        titleEn: "Load Balancing Algorithms & Active-Standby HA Pairs",
+        titleAr: "خوارزميات توزيع الأحمال وأزواج التوافر العالي (HA)",
+        icon: "fa-heart-circle-check",
+        defEn: "Load balancers use mathematical algorithms to decide which server gets the next request, and are always deployed in redundant pairs sharing a Virtual IP (VIP) so the load balancer itself is never a single point of failure.",
+        defAr: "تستخدم موازنات الأحمال خوارزميات ذكية لاختيار السيرفر التالي، وتُركّب دائماً في أزواج احتياطية تتشارك عنوان IP افتراضي (VIP) لضمان عدم توقف الموازن نفسه.",
+        analogyEn: "Like having two pilots in the cockpit (Active & Co-Pilot) while assigning passengers evenly across seats.",
+        analogyAr: "مثل وجود طيار ومساعد طيار في قمرة القيادة لضمان الاستمرارية مع توزيع الركاب بالتساوي.",
+        includes: [
+          { en: "Round Robin & Weighted Round Robin (Turns in order or by server power)", ar: "التوزيع الدوري (Round Robin): توزيع الطلبات بالتناوب أو حسب قوة السيرفر" },
+          { en: "Least Connections (Sends new users to the least busy server)", ar: "الأقل اتصالاً (Least Connections): إرسال الطلب للسيرفر الأقل انشغالاً" },
+          { en: "Session Persistence / Sticky Sessions (Keeps shopping cart on same server)", ar: "تثبيت الجلسة (Sticky Session): إبقاء المستخدم على نفس السيرفر طوال جلسته" },
+          { en: "VRRP / HA Pair with Floating Virtual IP (VIP)", ar: "زوج توافر عالي يتشارك عنوان VIP ينتقل في أقل من ثانية عند العطل" }
+        ],
+        connectEn: "Two load balancer appliances sync state over a heartbeat cable; if Primary fails, Secondary takes over the VIP in milliseconds.",
+        connectAr: "يتزامن جهازا موازنة الأحمال عبر كابل نبض (Heartbeat)، وإذا تعطل الأساسي يستلم الاحتياطي عنوان VIP في أجزاء من الثانية."
+      },
+      coolifyctrl: {
+        tab: 'proxy',
+        badge: "Self-Hosted PaaS • لوحة تحكم Coolify",
+        titleEn: "Coolify Control Plane & Automated Docker Labels",
+        titleAr: "لوحة تحكم Coolify وإدارة ملصقات Docker التلقائية",
+        icon: "fa-sliders",
+        defEn: "Coolify is a self-hosted PaaS (like Heroku/Vercel) that deploys apps and databases as Docker containers. Importantly, Coolify is ONLY the management control plane—it does NOT sit in the live user traffic path.",
+        defAr: "Coolify هي منصة استضافة ذاتية تدير نشر التطبيقات وقواعد البيانات كحاويات Docker. والمهم أن Coolify هي لوحة إدارة فقط ولا تمر عبرها بيانات الزوار مباشرة.",
+        analogyEn: "Like an architect and automated electrician who labels every room and wires the switches, then steps aside so guests walk directly through the main lobby.",
+        analogyAr: "مثل المهندس الذي يضع اللوحات الإرشادية ويوصل الكهرباء لكل غرفة ثم يترك الزوار يمرون مباشرة عبر البوابة الرئيسية.",
+        includes: [
+          { en: "Git Push-to-Deploy & Container Lifecycle Management", ar: "بناء ونشر التطبيقات تلقائياً من Git وإدارة الحاويات" },
+          { en: "Dynamic Docker Label Generator (Host rules, target ports, middlewares)", ar: "توليد ملصقات Docker تلقائياً لتعريف النطاق والمنفذ وقواعد التوجيه" },
+          { en: "Multi-Server SSH Orchestration (Manages local or remote worker nodes)", ar: "إدارة خادم واحد أو عدة خوادم عن بُعد عبر SSH" }
+        ],
+        connectEn: "When you click 'Deploy' in Coolify, it builds the Docker container, attaches Traefik routing labels, and connects it to the shared 'coolify' Docker network.",
+        connectAr: "عند الضغط على Deploy في Coolify، يقوم ببناء الحاوية وإضافة ملصقات التوجيه لـ Traefik وربطها بشبكة coolify."
+      },
+      traefikgw: {
+        tab: 'proxy',
+        badge: "Edge Reverse Proxy • بوابة Traefik",
+        titleEn: "Traefik Edge Gateway (coolify-proxy) & Auto-SSL",
+        titleAr: "بوابة Traefik (coolify-proxy) والشهادات التلقائية",
+        icon: "fa-door-closed",
+        defEn: "Traefik runs inside a container named 'coolify-proxy' bound to host ports 80 and 443. It watches the Docker Engine socket in real time, reads labels on new containers, generates Let's Encrypt HTTPS certificates automatically, and routes traffic with zero reloads.",
+        defAr: "يعمل Traefik داخل حاوية اسمها coolify-proxy مرتبطة بمنفذي 80 و 443. يراقب Docker لحظياً، ويقرأ ملصقات أي حاوية جديدة، ويصدر شهادات Let's Encrypt تلقائياً ويوجه الزوار بدون أي انقطاع.",
+        analogyEn: "Like a smart digital concierge who reads the name badge on every newly opened office door and instantly updates the building directory and security badge access.",
+        analogyAr: "مثل موظف استقبال ذكي يقرأ اللوحة المعلقة على أي مكتب جديد يُفتح في المبنى ويحدّث الدليل وشهادات الدخول فوراً.",
+        includes: [
+          { en: "Host Entrypoints on Port 80 (HTTP → HTTPS redirect) & Port 443 (HTTPS)", ar: "نقاط الدخول على منفذ 80 (تحويل تلقائي) ومنفذ 443 المشفر" },
+          { en: "Docker Socket Provider (Zero-downtime dynamic route discovery)", ar: "مراقبة Docker Socket لاكتشاف التطبيقات الجديدة بدون إعادة تشغيل" },
+          { en: "Built-in ACME / Let's Encrypt Automatic SSL Certificate Renewal", ar: "إصدار وتجديد شهادات SSL مجاناً وتلقائياً عبر Let's Encrypt" },
+          { en: "Middlewares (Rate Limiting, Basic/SSO Auth, Security Headers, Compression)", ar: "طبقات حماية إضافية مثل تحديد السرعة والمصادقة وضغط البيانات" }
+        ],
+        connectEn: "Host Firewall allows ports 80/443 → Traefik terminates SSL → matches Host('app.domain.com') → forwards over internal Docker bridge to app container port.",
+        connectAr: "يسمح جدار الحماية بمنفذي 80/443 -> يفك Traefik التشفير -> يطابق اسم النطاق -> يمرر الطلب داخلياً للحاوية."
+      },
+      coolifynet: {
+        tab: 'proxy',
+        badge: "Container Networking • شبكة الحاويات المشتركة",
+        titleEn: "Shared Docker Proxy Network ('coolify') & Port Isolation",
+        titleAr: "شبكة Docker المشتركة (coolify) وعزل المنافذ",
+        icon: "fa-diagram-project",
+        defEn: "Coolify attaches Traefik and all web-facing application containers to a shared internal Docker bridge network ('coolify'). Because Traefik talks to apps over this private virtual network, app ports (like :3000 or :8000) NEVER need to be opened on the public server firewall.",
+        defAr: "يربط Coolify بوابة Traefik وجميع تطبيقات الويب بشبكة Docker داخلية مشتركة (coolify). وبما أن Traefik يتواصل مع التطبيقات عبر هذه الشبكة الداخلية، فلا داعي لفتح منافذ التطبيقات (مثل 3000) على الإنترنت أبداً.",
+        analogyEn: "Like internal service corridors behind the scenes in a hotel—only the main lobby doors face the street, while staff move between rooms safely inside.",
+        analogyAr: "مثل الممرات الداخلية المغلقة في الفندق؛ البوابة الرئيسية فقط تطل على الشارع بينما تتم الحركة الداخلية بأمان تام.",
+        includes: [
+          { en: "Internal Container DNS Resolution (Traefik reaches container by name/IP)", ar: "توجيه داخلي باسم الحاوية أو عنوانها الافتراضي" },
+          { en: "Zero Host Port Exposure (Eliminates direct attacks bypassing Traefik/WAF)", ar: "عدم كشف منافذ التطبيقات للخارج لمنع تجاوز البوابة" },
+          { en: "Container-to-Container Microservice Communication", ar: "تواصل سريع وآمن بين الخدمات المصغرة داخل نفس الشبكة" }
+        ],
+        connectEn: "Traefik (eth0 on 'coolify' bridge) sends HTTP traffic directly to App Container (eth0 on 'coolify' bridge) on its internal listening port.",
+        connectAr: "يرسل Traefik البيانات عبر شبكة coolify الداخلية مباشرة إلى المنفذ الداخلي لحاوية التطبيق."
+      },
+      coolifydbnet: {
+        tab: 'proxy',
+        badge: "Database Security • عزل قواعد البيانات وبروكسي TCP",
+        titleEn: "Isolated Backend Database Networks & Dedicated TCP Proxies",
+        titleAr: "شبكات قواعد البيانات المعزولة وبروكسي TCP المخصص",
+        icon: "fa-database",
+        defEn: "Databases (PostgreSQL, MySQL, Redis) are placed on isolated private Docker networks so external web traffic cannot reach them. If you explicitly toggle 'Make Publicly Available' in Coolify, it spins up a dedicated Traefik TCP Proxy on a mapped port.",
+        defAr: "تُوضع قواعد البيانات (PostgreSQL, MySQL, Redis) في شبكات Docker داخلية معزولة لا يصلها الإنترنت. وإذا احتجت لفتحها خارجياً، ينشئ Coolify حاوية Traefik TCP Proxy مخصصة لذلك.",
+        analogyEn: "Like keeping the bank's gold vault in an underground basement with no street windows—and only opening a guarded armored chute if an external transfer is explicitly scheduled.",
+        analogyAr: "مثل وضع خزنة الذهب في قبو تحت الأرض بلا نوافذ على الشارع، وعدم فتح ممر محروس إلا عند الحاجة الصريحة.",
+        includes: [
+          { en: "Private Project Bridge Network (App talks to postgres:5432 internally)", ar: "شبكة مشروع خاصة يتصل فيها التطبيق بقاعدة البيانات عبر اسمها الداخلي" },
+          { en: "No HTTP Exposure (Databases are completely invisible to web scanners)", ar: "مخفية تماماً عن متصفحات الويب ومحركات الفحص" },
+          { en: "On-Demand Traefik TCP Proxy Container (Only when public DB port is enabled)", ar: "حاوية بروكسي TCP مستقلة عند تفعيل الوصول الخارجي لقاعدة البيانات" }
+        ],
+        connectEn: "Web App container sits on two networks: the 'coolify' proxy network (front) and the private database network (back) to query PostgreSQL/Redis securely.",
+        connectAr: "تتصل حاوية التطبيق بشبكتين: شبكة coolify من الأمام لاستقبال الزوار، وشبكة قاعدة البيانات المعزولة من الخلف."
+      },
+
+      // --- TAB 4: BACKUP, SDS, TAPE LIBRARY & 15-MINUTE DR ---
+      sds: {
+        tab: 'dr',
+        badge: "Modern Storage • التخزين المعرّف بالبرمجيات",
+        titleEn: "SDS — Software-Defined Storage (Ceph, VMware vSAN, Nutanix)",
+        titleAr: "التخزين المعرّف بالبرمجيات (Software-Defined Storage)",
+        icon: "fa-cubes-stacked",
+        defEn: "SDS separates storage management software from expensive proprietary hardware. It combines standard NVMe/SSD drives inside multiple servers into one unified, self-healing, high-speed storage pool that automatically replicates data across nodes.",
+        defAr: "يفصل نظام SDS برمجيات إدارة التخزين عن الأجهزة الاحتكارية باهظة الثمن، حيث يجمع أقراص NVMe/SSD الموجودة داخل عدة خوادم قياسية في مساحة تخزين موحدة سريعة وذاتية الإصلاح تنسخ البيانات تلقائياً بين الخوادم.",
+        analogyEn: "Instead of buying one giant, ultra-expensive safe, SDS links 4 standard safes together so every gold bar is automatically mirrored in two safes—if one breaks, nothing is lost.",
+        analogyAr: "بدلاً من شراء خزنة واحدة عملاقة باهظة الثمن، يربط SDS عدة خزنات قياسية بحيث تُنسخ كل قطعة في خزنتين تلقائياً؛ وإذا تعطلت إحداهما لا يضيع شيء.",
+        includes: [
+          { en: "Storage Pooling across Commodity x86 Servers (NVMe / SSD)", ar: "تجميع أقراص السيرفرات القياسية في وحدة تخزين مركزية واحدة" },
+          { en: "3-Way Replication & Erasure Coding (Survives whole server/rack failures)", ar: "التكرار الثلاثي والترميز التصحيحي لتحمل تعطل سيرفر كامل دون فقدان بيانات" },
+          { en: "Instant Zero-Copy Snapshots & Async/Sync Site Replication", ar: "لقطات فورية (Snapshots) ونسخ متزامن إلى موقع التعافي من الكوارث" },
+          { en: "Scale-Out Architecture (Add more servers anytime to expand speed & capacity)", ar: "قابلية التوسع الأفقي بإضافة خوادم جديدة لزيادة السعة والسرعة فوراً" }
+        ],
+        connectEn: "Servers communicate over a dedicated 25GbE/100GbE low-latency Storage Network to mirror disk writes in real time and replicate snapshots to the DR site.",
+        connectAr: "تتواصل السيرفرات عبر شبكة تخزين فائقة السرعة (25G/100G) لمزامنة الكتابة على الأقراص لحظياً ونقل اللقطات لموقع التعافي."
+      },
+      backupnet: {
+        tab: 'dr',
+        badge: "Traffic Isolation • شبكة النسخ الاحتياطي والتكرار",
+        titleEn: "Dedicated Backup & DR Replication Network",
+        titleAr: "شبكة النسخ الاحتياطي والتكرار المعزولة (Backup & DR Network)",
+        icon: "fa-ethernet",
+        defEn: "A physically or logically isolated high-bandwidth network (separate 25G/100G NICs, switches, or dedicated VLANs + WAN circuits) built exclusively for backup streams and DR storage replication so massive terabyte transfers never slow down employee applications.",
+        defAr: "شبكة عالية السرعة معزولة فيزيائياً أو منطقياً (كروت شبكة ومبدلات وخطوط ربط مخصصة) مكرسة فقط لنقل النسخ الاحتياطية ومزامنة بيانات التعافي من الكوارث، حتى لا تسبب بطئاً لتطبيقات الموظفين.",
+        analogyEn: "Like building a dedicated freight truck highway alongside a passenger expressway—heavy cargo trucks move terabytes at full speed without causing traffic jams for cars.",
+        analogyAr: "مثل بناء طريق سريع خاص للشاحنات الثقيلة بجانب طريق السيارات؛ تنقل الشاحنات أطنان البيانات بأقصى سرعة دون التسبب في زحام للموظفين.",
+        includes: [
+          { en: "Dedicated High-Speed NICs & Switches (25GbE / 40GbE / 100GbE)", ar: "بطاقات شبكة ومبدلات مخصصة فائقة السرعة (25G إلى 100G)" },
+          { en: "Strict VLAN / VRF Isolation (Blocked from regular user & guest VLANs)", ar: "عزل كامل عبر VLAN / VRF ومنع الوصول إليها من شبكات المستخدمين" },
+          { en: "Encrypted Site-to-Site DR Replication Tunnel with QoS", ar: "نفق ربط مشفر بين المقر وموقع التعافي مع ضمان جودة الخدمة (QoS)" },
+          { en: "Jumbo Frames (MTU 9000) for maximum storage throughput", ar: "تفعيل إطارات البيانات الكبيرة (Jumbo Frames) لمضاعفة سرعة النقل" }
+        ],
+        connectEn: "Hypervisors and SDS nodes connect via dedicated Storage/Backup ports to Backup Proxy servers, Immutable Repositories, and the remote DR site.",
+        connectAr: "تتصل السيرفرات وأنظمة SDS عبر منافذ مخصصة بخوادم النسخ الاحتياطي ومستودعات التخزين وموقع التعافي البعيد."
+      },
+      immutable: {
+        tab: 'dr',
+        badge: "Ransomware Defense • النسخ غير القابل للتعديل",
+        titleEn: "Immutable Backup Repository (WORM Object Lock)",
+        titleAr: "مستودع النسخ الاحتياطي غير القابل للتعديل (Immutable Storage)",
+        icon: "fa-lock",
+        defEn: "An Immutable Repository locks backup files using WORM (Write-Once, Read-Many) technology for a set retention period (e.g., 30 or 90 days). Even if a hacker steals Domain Admin or Root credentials, the backups CANNOT be encrypted, altered, or deleted.",
+        defAr: "يقوم هذا المستودع بقفل ملفات النسخ الاحتياطي بتقنية (الكتابة مرة واحدة والقراءة عدة مرات - WORM) لفترة محددة. حتى لو سرق المخترق صلاحيات الأدمن الكاملة، لا يمكنه تشفير أو حذف هذه النسخ أبداً.",
+        analogyEn: "Like engraving records into solid stone inside a glass time-lock box—anyone can read them, nobody can erase or overwrite them until the timer expires.",
+        analogyAr: "مثل نقش البيانات على الحجر داخل صندوق زجاجي مقفل بمؤقت زمني؛ يمكن قراءتها ولكن يستحيل مسحها أو تعديلها قبل انتهاء المدة.",
+        includes: [
+          { en: "S3 Object Lock (Compliance Mode) or Hardened Linux XFS Repository", ar: "قفل الكائنات (S3 Object Lock) أو خادم Linux محصن غير قابل للتعديل" },
+          { en: "Zero Root / SSH Access & Multi-Admin Approval for Policy Changes", ar: "إلغاء الوصول المباشر للجذر واشتراط موافقة عدة مدراء لتغيير الإعدادات" },
+          { en: "Fast Disk/NVMe Read Speeds for Instant VM Recovery", ar: "سرعة قراءة عالية جداً تتيح تشغيل السيرفرات مباشرة من النسخة الاحتياطية" }
+        ],
+        connectEn: "Backup software (e.g., Veeam, Commvault, Rubrik) writes encrypted backups over the Dedicated Backup Network into the Immutable Vault.",
+        connectAr: "تكتب برامج النسخ الاحتياطي النسخ المشفرة عبر شبكة النسخ الاحتياطي المعزولة إلى المستودع المحصن."
+      },
+      tapelib: {
+        tab: 'dr',
+        badge: "Physical Air-Gap & Archive • مكتبة الأشرطة",
+        titleEn: "Enterprise Robotic Tape Library (LTO-9 Air-Gapped Storage)",
+        titleAr: "مكتبة الأشرطة المغناطيسية الآلية (Tape Library)",
+        icon: "fa-tape",
+        defEn: "A Tape Library is an automated robotic cabinet holding dozens or hundreds of high-capacity magnetic tape cartridges (such as LTO-9, holding up to 18 TB native / 45 TB compressed per cartridge). Once a tape is ejected or moved to an offline slot, it is physically disconnected from the network ('Air-Gapped').",
+        defAr: "مكتبة الأشرطة هي خزانة آلية تحتوي على ذراع روبوتية وعشرات أو مئات الأشرطة المغناطيسية عالية السعة (مثل LTO-9 بسعة تصل إلى 45 تيرابايت للشريط). بمجرد إخراج الشريط يصبح مفصولاً فيزيائياً عن الشبكة تماماً (Air-Gapped).",
+        analogyEn: "Like unplugging an external hard drive and locking it inside an offsite bank safety deposit box—a cyberattack over the internet can never touch what isn't plugged in.",
+        analogyAr: "مثل فصل قرص صلب خارجي ووضعه في خزنة بنك بعيدة؛ لا يمكن لأي هجوم إلكتروني عبر الإنترنت الوصول لشيء غير متصل بالكهرباء أو الشبكة أصلاً.",
+        includes: [
+          { en: "Robotic Barcode Picker & Multiple LTO-8 / LTO-9 Tape Drives", ar: "ذراع روبوتية لقراءة الباركود ومحركات أشرطة LTO-8 / LTO-9 فائقة السرعة" },
+          { en: "True Physical Air-Gap (100% immune to remote cyberattacks & ransomware)", ar: "عزل فيزيائي حقيقي (حماية 100% من الهجمات الإلكترونية وبرامج الفدية)" },
+          { en: "30-Year Media Lifespan & Zero Idle Power Consumption", ar: "عمر افتراضي يصل إلى 30 عاماً وبدون استهلاك كهرباء أثناء التخزين" },
+          { en: "WORM Cartridges for Legal, Financial & Healthcare Compliance", ar: "أشرطة غير قابلة للمسح للامتثال لقوانين البنوك والجهات الحكومية" }
+        ],
+        connectEn: "Connected via Fibre Channel or SAS to a Tape Proxy server on the Backup Network; copies monthly/yearly archive backups from disk repositories onto tape.",
+        connectAr: "تتصل عبر ألياف ضوئية (Fibre Channel) بخادم النسخ الاحتياطي لنسخ الأرشيف الشهري والسنوي من الأقراص إلى الأشرطة."
+      },
+      failover15: {
+        tab: 'dr',
+        badge: "Rapid Business Continuity • التعافي خلال ١٥ دقيقة",
+        titleEn: "How 15-Minute Rapid Disaster Recovery (RTO ≤ 15m) Works",
+        titleAr: "كيف يعمل التعافي السريع من الكوارث خلال ١٥ دقيقة",
+        icon: "fa-bolt-lightning",
+        defEn: "Achieving a 15-minute Recovery Time Objective (RTO) is impossible with slow tape restores—instead, enterprises use pre-staged 'Warm Standby' infrastructure, continuous storage replication, Instant VM Mounts, and automated network failover scripts.",
+        defAr: "تحقيق العودة للعمل خلال 15 دقيقة لا يتم عبر الاستعادة البطيئة من الأشرطة، بل يعتمد على موقع احتياطي جاهز مسبقاً (Warm Standby)، ومزامنة مستمرة للتخزين، وتشغيل فوري للسيرفرات، وتحويل آلي للشبكة.",
+        analogyEn: "Like a Formula 1 pit stop crew: every tire, tool, and fuel hose is pre-positioned before the car arrives so the entire swap finishes in seconds instead of hours.",
+        analogyAr: "مثل فريق صيانة سباقات الفورمولا 1: كل الإطارات والأدوات جاهزة مسبقاً قبل وصول السيارة ليتم التبديل في ثوانٍ بدلاً من ساعات.",
+        includes: [
+          { en: "1. Pre-Provisioned Warm Standby Compute & Network at DR Site", ar: "١. خوادم وشبكات جاهزة ومشغلة مسبقاً في موقع التعافي البديل" },
+          { en: "2. Continuous Near-Sync Storage Replication (Data already waiting at DR)", ar: "٢. مزامنة مستمرة للبيانات بحيث تكون أحدث نسخة موجودة بالفعل في موقع الطوارئ" },
+          { en: "3. Instant VM Recovery (Boots VMs directly from backup storage in < 2 mins)", ar: "٣. التشغيل الفوري للسيرفرات مباشرة من وحدة التخزين دون انتظار النسخ الكامل" },
+          { en: "4. Automated Orchestration Runbooks (Boots DB first → App second → Web third + GSLB DNS flip)", ar: "٤. تشغيل آلي مرتب: قواعد البيانات أولاً ثم التطبيقات ثم تحويل DNS تلقائياً" }
+        ],
+        connectEn: "When primary site heartbeat fails, DR Orchestrator promotes replicated SDS volumes, boots VMs in dependency order, updates BGP/GSLB DNS records, and restores user access in ≤ 15 minutes.",
+        connectAr: "عند انقطاع نبض الموقع الرئيسي، يفعل منظم التعافي أقراص التخزين المنسوخة، ويشغل السيرفرات بالترتيب، ويحدث DNS/GSLB ليعود العمل خلال ١٥ دقيقة."
+      },
+      rporto: {
+        tab: 'dr',
+        badge: "DR Metrics & Strategy • مؤشرات التعافي",
+        titleEn: "RPO vs. RTO & The 3-2-1-1-0 Enterprise Backup Rule",
+        titleAr: "الفرق بين RPO و RTO وقاعدة النسخ الاحتياطي الذهبية",
+        icon: "fa-chart-line",
+        defEn: "RPO (Recovery Point Objective) measures maximum acceptable DATA LOSS in time (e.g., 5 minutes of transactions). RTO (Recovery Time Objective) measures maximum acceptable DOWNTIME (e.g., 15 minutes to get back online).",
+        defAr: "مؤشر RPO يقيس أقصى كمية بيانات مسموح بفقدانها زمنياً (مثلاً آخر 5 دقائق). أما مؤشر RTO فيقيس أقصى مدة توقف مسموحة قبل عودة النظام للعمل (مثلاً 15 دقيقة).",
+        analogyEn: "RPO is how often you hit 'Save' while writing a document; RTO is how fast you can open a backup computer if your laptop breaks.",
+        analogyAr: "RPO هو كل كم دقيقة تضغط زر الحفظ (Save) أثناء الكتابة؛ و RTO هو كم دقيقة تحتاج لفتح جهاز بديل إذا تعطل جهازك.",
+        includes: [
+          { en: "3 Copies of Data (1 Production + 2 Backups)", ar: "٣ نسخ من البيانات (النسخة الأصلية + نسختان احتياطيتان)" },
+          { en: "2 Different Storage Media (e.g., NVMe Disk Array + Tape Library)", ar: "وسيطا تخزين مختلفان (مثل أقراص تخزين + أشرطة مغناطيسية)" },
+          { en: "1 Copy Offsite (In a geographically separate DR Data Center or Cloud)", ar: "نسخة واحدة خارج الموقع الجغرافي في مركز بيانات بعيد أو السحابة" },
+          { en: "1 Copy Immutable or Air-Gapped + 0 Recovery Errors (Automated Sandbox Testing)", ar: "نسخة غير قابلة للتعديل أو مفصولة + صفر أخطاء عبر الاختبار التلقائي" }
+        ],
+        connectEn: "Automated DR testing boots backups inside an isolated virtual sandbox weekly to verify 0 errors before a real disaster ever strikes.",
+        connectAr: "يقوم النظام أسبوعياً بتشغيل النسخ الاحتياطية داخل بيئة اختبار معزولة للتأكد من خلوها من الأخطاء بنسبة 100%."
+      }
+    };
+
+    // =========================================================================
+    // 15-MINUTE DR TIMELINE STEPS DATA
+    // =========================================================================
+    const drTimelineSteps = [
+      {
+        titleEn: "Minute 0 to 2: Automated Outage Detection & Validation",
+        descEn: "Monitoring agents and GSLB detect that the Primary Data Center has lost power/connectivity. Automated health probes verify it is a true site outage (not a brief network blip) and trigger the DR Orchestration Plan (either auto-failover or 1-click CISO/CTO approval).",
+        titleAr: "الدقيقة ٠ إلى ٢: اكتشاف الكارثة والتحقق الآلي",
+        descAr: "تكتشف أنظمة المراقبة و GSLB انقطاع الاتصال أو الكهرباء عن مركز البيانات الرئيسي، وتتحقق من أنه عطل حقيقي وليس تذبذباً عابراً، فتطلق خطة التعافي الآلية فوراً."
+      },
+      {
+        titleEn: "Minute 2 to 5: DR Storage Replication Promotion (SDS / SAN)",
+        descEn: "Because data was continuously replicated over the Dedicated DR Network (RPO ≤ 5 min), the DR site already holds near-live copies. The orchestrator breaks replication lock and promotes the DR storage volumes to Read/Write mode in seconds.",
+        titleAr: "الدقيقة ٢ إلى ٥: تفعيل وحدات التخزين في موقع التعافي",
+        descAr: "بفضل المزامنة المستمرة للبيانات عبر شبكة DR المعزولة، يمتلك موقع الطوارئ أحدث نسخة مسبقاً. يقوم النظام بفك قفل القراءة فقط وتحويل الأقراص إلى وضع القراءة والكتابة خلال ثوانٍ."
+      },
+      {
+        titleEn: "Minute 5 to 10: Dependency-Ordered VM & Container Boot",
+        descEn: "Pre-staged Warm Standby servers boot critical workloads in exact dependency order: Tier 1 (Active Directory, DNS, Core Databases) starts first; once database health checks pass, Tier 2 (Application & Coolify/API containers) boots automatically.",
+        titleAr: "الدقيقة ٥ إلى ١٠: تشغيل السيرفرات والتطبيقات بالترتيب الصحيح",
+        descAr: "تبدأ الخوادم الجاهزة مسبقاً بتشغيل الأنظمة حسب الأولوية: الطبقة الأولى (Active Directory وقواعد البيانات) أولاً، وبعد التأكد من جاهزيتها تعمل الطبقة الثانية (التطبيقات والحاويات) تلقائياً."
+      },
+      {
+        titleEn: "Minute 10 to 13: Network Rerouting (GSLB DNS, BGP & SD-WAN)",
+        descEn: "GSLB updates public/internal DNS records to point to the DR site's Load Balancers, SD-WAN tunnels automatically steer branch offices to the DR site, and Firewall/PAM rules activate seamlessly.",
+        titleAr: "الدقيقة ١٠ إلى ١٣: تحويل مسار الشبكة و DNS تلقائياً",
+        descAr: "يحدّث نظام GSLB سجلات DNS لتوجيه المستخدمين إلى موازنات الأحمال في موقع التعافي، وتحوّل أجهزة SD-WAN الفروع تلقائياً إلى الموقع البديل."
+      },
+      {
+        titleEn: "Minute 13 to 15: Automated Smoke Tests & Full Production Live",
+        descEn: "Automated synthetic transactions verify login, database queries, and API responses. Users seamlessly reconnect to ERP, web portals, and cloud integrations—completing full recovery within the 15-minute RTO target!",
+        titleAr: "الدقيقة ١٣ إلى ١٥: الاختبار الآلي وعودة الخدمة الكاملة للمستخدمين",
+        descAr: "تجري النظام اختبارات آلية للتأكد من عمل تسجيل الدخول وقواعد البيانات والواجهات البرمجية بنجاح، ويعود الموظفون والعملاء للعمل بشكل طبيعي خلال ١٥ دقيقة!"
+      }
+    ];
+
+    // =========================================================================
+    // SIMULATORS DATA (TAB 2 & TAB 3)
+    // =========================================================================
+    const netSimulations = {
+      cloudApp: {
+        nodes: ['endpoints', 'lan', 'nac', 'vlan', 'firewall', 'sdwan', 'cloud', 'soc'],
+        blocked: [],
+        en: "Staff Laptop joins Wi-Fi → NAC verifies health → placed in Staff VLAN → NGFW & SD-WAN steer traffic to Cloud SaaS → SOC logs activity.",
+        ar: "يتصل لابتوب الموظف بالواي فاي ← يفحصه NAC ← يضعه في شبكة الموظفين VLAN ← يوجهه جدار الحماية و SD-WAN للسحابة ← يراقب SOC النشاط."
+      },
+      branchToOnPrem: {
+        nodes: ['remote', 'sdwan', 'wan', 'firewall', 'onprem', 'noc'],
+        blocked: [],
+        en: "Branch Office sends ERP request → SD-WAN picks fastest WAN link → Firewall inspects tunnel → On-Prem Data Center serves DB → NOC monitors link.",
+        ar: "يرسل الفرع الطلب ← يختار SD-WAN أسرع خط WAN ← يفحص جدار الحماية النفق ← يستجيب مركز البيانات الداخلي ← يراقب NOC جودة الخط."
+      },
+      pamAdmin: {
+        nodes: ['endpoints', 'pam', 'firewall', 'onprem', 'cloud', 'soc'],
+        blocked: [],
+        en: "IT Admin logs into PAM with MFA → gets 1-hr temporary password → accesses On-Prem & Cloud servers → PAM records video & SOC audits logs.",
+        ar: "يدخل المهندس لبوابة PAM بالتحقق الثنائي ← يحصل على صلاحية مؤقتة لساعة ← يدخل للسيرفرات والسحابة ← يسجل PAM الجلسة ويراقبها SOC."
+      },
+      nacBlock: {
+        nodes: ['byod', 'lan', 'nac', 'soc'],
+        blocked: ['nac', 'byod'],
+        en: "Unpatched/unauthorized device plugs into LAN → NAC detects missing antivirus/certificate → BLOCKS access & quarantines device → alerts SOC!",
+        ar: "يتصل جهاز غير مصرح به أو بدون مكافح فيروسات ← يكتشفه NAC فوراً ← يمنعه من دخول الشبكة ويعزله ← يرسل تنبيهاً أمنياً إلى SOC!"
+      }
+    };
+
+    const proxySimulations = {
+      enterpriseLB: {
+        nodes: ['gslb', 'reverseproxy', 'loadbalancer', 'lbalgos'],
+        en: "Enterprise L7 Load Balancer Flow: GSLB directs user to nearest DC → Reverse Proxy / WAF inspects HTTPS → L7 Load Balancer uses Least Connections & Health Checks to route to healthy backend servers.",
+        ar: "مسار موازن الأحمال المؤسسي: يوجه GSLB المستخدم لأقرب مركز بيانات ← يفحص WAF الطلب ← يوزع موازن الأحمال L7 الطلب على السيرفرات السليمة."
+      },
+      coolifyWeb: {
+        nodes: ['coolifyctrl', 'traefikgw', 'coolifynet'],
+        en: "Coolify + Traefik Web App Flow: Coolify attaches Docker labels → Traefik (coolify-proxy) auto-issues Let's Encrypt SSL on port 443 → routes traffic over shared 'coolify' bridge to container:3000 (zero exposed host ports).",
+        ar: "مسار تطبيقات Coolify + Traefik: يضيف Coolify ملصقات Docker ← يصدر Traefik شهادة SSL على منفذ 443 ← يمرر الطلب داخلياً عبر شبكة coolify إلى الحاوية."
+      },
+      coolifyDb: {
+        nodes: ['coolifynet', 'coolifydbnet'],
+        en: "Coolify Private Database Flow: Web App talks to PostgreSQL/Redis over an isolated internal Docker bridge ('postgres:5432'). External internet cannot reach the DB unless a dedicated Traefik TCP Proxy is explicitly enabled.",
+        ar: "مسار قواعد البيانات في Coolify: يتصل التطبيق بقاعدة البيانات عبر شبكة Docker معزولة تماماً، ولا يمكن للإنترنت الوصول إليها إلا عبر تفعيل بروكسي TCP مخصص."
+      }
+    };
+
+    // =========================================================================
+    // STATE & UI CONTROLLERS
+    // =========================================================================
+    let currentTab = 'home';
+    let currentLang = 'both';
+    let selectedByTab = {
+      network: 'nac',
+      proxy: 'traefikgw',
+      dr: 'failover15'
+    };
+
+    // Switch Top-Level Tab
+    function switchTab(tabName) {
+      currentTab = tabName;
+
+      // Hide all views, show active view
+      document.querySelectorAll('.tab-view').forEach((v) => v.classList.add('hidden'));
+      const activeView = document.getElementById(`view-${tabName}`);
+      if (activeView) activeView.classList.remove('hidden');
+
+      // Update Tab Button Styles
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.className = 'tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition bg-slate-900 border-slate-800 text-slate-400 hover:text-white';
+      });
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      if (activeBtn) {
+        activeBtn.className = 'tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition bg-sky-500/20 border-sky-400 text-white shadow-lg shadow-sky-500/10';
+      }
+
+      // Render inspector for tabs that have an inspector slot
+      if (selectedByTab[tabName]) {
+        selectItem(tabName, selectedByTab[tabName]);
+      }
+      applyLanguageMode();
+    }
+
+    // Jump from Home Page or Global Search directly to a specific Tab & Item
+    function jumpToItem(tabName, itemKey) {
+      switchTab(tabName);
+      selectItem(tabName, itemKey);
+      document.getElementById('searchResultsDropdown').classList.add('hidden');
+      document.getElementById('globalSearch').value = '';
+    }
+
+    // Render Inspector Card into the active tab's slot
+    function selectItem(tabName, itemKey) {
+      const data = knowledgeBase[itemKey];
+      if (!data) return;
+      selectedByTab[tabName] = itemKey;
+
+      // Highlight selected card in current view
+      const viewEl = document.getElementById(`view-${tabName}`);
+      if (viewEl) {
+        viewEl.querySelectorAll('.arch-node').forEach((el) => el.classList.remove('selected-node'));
+        const nodeEl = viewEl.querySelector(`#node-${itemKey}`);
+        if (nodeEl) nodeEl.classList.add('selected-node');
+      }
+
+      // Clone template into slot
+      const slot = document.getElementById(`inspector-slot-${tabName}`);
+      if (!slot) return;
+
+      const tpl = document.getElementById('inspectorTemplate');
+      const clone = tpl.content.cloneNode(true);
+
+      clone.querySelector('.ins-badge').textContent = data.badge;
+      clone.querySelector('.ins-title-en').textContent = data.titleEn;
+      clone.querySelector('.ins-title-ar').textContent = data.titleAr;
+      clone.querySelector('.ins-icon-box').innerHTML = `<i class="fa-solid ${data.icon}"></i>`;
+
+      clone.querySelector('.ins-def-en').textContent = data.defEn;
+      clone.querySelector('.ins-def-ar').textContent = data.defAr;
+
+      clone.querySelector('.ins-analogy-en').textContent = data.analogyEn;
+      clone.querySelector('.ins-analogy-ar').textContent = data.analogyAr;
+
+      clone.querySelector('.ins-connect-en').textContent = data.connectEn;
+      clone.querySelector('.ins-connect-ar').textContent = data.connectAr;
+
+      const ul = clone.querySelector('.ins-includes');
+      data.includes.forEach((inc) => {
+        const li = document.createElement('li');
+        li.className = 'p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/80 space-y-1';
+        li.innerHTML = `
+          <div class="en-block text-xs font-medium text-slate-200 flex items-start gap-2">
+            <i class="fa-solid fa-check text-emerald-400 mt-0.5 text-[10px]"></i>
+            <span>${inc.en}</span>
+          </div>
+          <div dir="rtl" class="ar-block font-ar text-xs font-semibold text-emerald-300/95 flex items-start gap-2">
+            <i class="fa-solid fa-check text-emerald-400 mt-1 text-[10px]"></i>
+            <span>${inc.ar}</span>
+          </div>
+        `;
+        ul.appendChild(li);
+      });
+
+      slot.innerHTML = '';
+      slot.appendChild(clone);
+      applyLanguageMode();
+    }
+
+    // Language Mode Switcher
+    function setLangMode(mode) {
+      currentLang = mode;
+      ['both', 'en', 'ar'].forEach((m) => {
+        const btn = document.getElementById(`lang-${m}`);
+        if (m === mode) {
+          btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white transition' + (m === 'ar' ? ' font-ar' : '');
+        } else {
+          btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition' + (m === 'ar' ? ' font-ar' : '');
+        }
+      });
+      applyLanguageMode();
+    }
+
+    function applyLanguageMode() {
+      const enEls = document.querySelectorAll('.en-block');
+      const arEls = document.querySelectorAll('.ar-block');
+
+      if (currentLang === 'both') {
+        enEls.forEach((el) => el.classList.remove('hidden'));
+        arEls.forEach((el) => el.classList.remove('hidden'));
+      } else if (currentLang === 'en') {
+        enEls.forEach((el) => el.classList.remove('hidden'));
+        arEls.forEach((el) => el.classList.add('hidden'));
+      } else if (currentLang === 'ar') {
+        enEls.forEach((el) => el.classList.add('hidden'));
+        arEls.forEach((el) => el.classList.remove('hidden'));
+      }
+    }
+
+    // Global Search Autocomplete
+    function handleSearch(query) {
+      const dropdown = document.getElementById('searchResultsDropdown');
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        dropdown.classList.add('hidden');
+        return;
+      }
+
+      const matches = Object.entries(knowledgeBase).filter(([key, item]) => {
+        const hay = `${key} ${item.titleEn} ${item.titleAr} ${item.defEn} ${item.defAr}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      dropdown.innerHTML = '';
+      if (matches.length === 0) {
+        dropdown.innerHTML = `<div class="p-2 text-xs text-slate-400 text-center">No matching terms found</div>`;
+      } else {
+        matches.forEach(([key, item]) => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full text-left p-2 rounded-lg hover:bg-slate-800 transition flex items-center justify-between gap-2';
+          btn.onclick = () => jumpToItem(item.tab, key);
+          btn.innerHTML = `
+            <div>
+              <div class="text-xs font-bold text-white">${item.titleEn}</div>
+              <div class="font-ar text-[11px] text-sky-400">${item.titleAr}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 uppercase">${item.tab}</span>
+          `;
+          dropdown.appendChild(btn);
+        });
+      }
+      dropdown.classList.remove('hidden');
+    }
+
+    // Tab 2 Network Simulator
+    function runNetSim(simKey) {
+      const sim = netSimulations[simKey];
+      if (!sim) return;
+
+      document.querySelectorAll('.netsim-btn').forEach((b) => b.classList.remove('ring-2', 'ring-emerald-400', 'bg-slate-700'));
+      document.getElementById(`netsim-btn-${simKey}`).classList.add('ring-2', 'ring-emerald-400', 'bg-slate-700');
+      document.getElementById('netsim-btn-reset').classList.remove('hidden');
+
+      const view = document.getElementById('view-network');
+      view.querySelectorAll('.arch-node').forEach((el) => {
+        el.classList.remove('sim-active', 'sim-blocked', 'sim-dimmed');
+        el.classList.add('sim-dimmed');
+      });
+
+      sim.nodes.forEach((nKey) => {
+        const el = view.querySelector(`#node-${nKey}`);
+        if (el) {
+          el.classList.remove('sim-dimmed');
+          el.classList.add(sim.blocked.includes(nKey) ? 'sim-blocked' : 'sim-active');
+        }
+      });
+
+      const banner = document.getElementById('netSimBanner');
+      banner.classList.remove('hidden');
+      banner.className = sim.blocked.length
+        ? 'mt-2.5 p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs'
+        : 'mt-2.5 p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-xs';
+      document.getElementById('netSimTextEn').textContent = sim.en;
+      document.getElementById('netSimTextAr').textContent = sim.ar;
+    }
+
+    function clearNetSim() {
+      document.querySelectorAll('.netsim-btn').forEach((b) => b.classList.remove('ring-2', 'ring-emerald-400', 'bg-slate-700'));
+      document.getElementById('netsim-btn-reset').classList.add('hidden');
+      document.getElementById('netSimBanner').classList.add('hidden');
+      document.getElementById('view-network').querySelectorAll('.arch-node').forEach((el) => {
+        el.classList.remove('sim-active', 'sim-blocked', 'sim-dimmed');
+      });
+    }
+
+    // Tab 3 Proxy & Coolify Simulator
+    function runProxySim(simKey) {
+      const sim = proxySimulations[simKey];
+      if (!sim) return;
+
+      document.querySelectorAll('.proxysim-btn').forEach((b) => b.classList.remove('ring-2', 'ring-amber-400', 'bg-slate-700'));
+      document.getElementById(`proxysim-btn-${simKey}`).classList.add('ring-2', 'ring-amber-400', 'bg-slate-700');
+      document.getElementById('proxysim-btn-reset').classList.remove('hidden');
+
+      const view = document.getElementById('view-proxy');
+      view.querySelectorAll('.arch-node').forEach((el) => {
+        el.classList.remove('sim-active', 'sim-dimmed');
+        el.classList.add('sim-dimmed');
+      });
+
+      sim.nodes.forEach((nKey) => {
+        const el = view.querySelector(`#node-${nKey}`);
+        if (el) {
+          el.classList.remove('sim-dimmed');
+          el.classList.add('sim-active');
+        }
+      });
+
+      const banner = document.getElementById('proxySimBanner');
+      banner.classList.remove('hidden');
+      document.getElementById('proxySimTextEn').textContent = sim.en;
+      document.getElementById('proxySimTextAr').textContent = sim.ar;
+
+      selectItem('proxy', sim.nodes[sim.nodes.length - 1]);
+    }
+
+    function clearProxySim() {
+      document.querySelectorAll('.proxysim-btn').forEach((b) => b.classList.remove('ring-2', 'ring-amber-400', 'bg-slate-700'));
+      document.getElementById('proxysim-btn-reset').classList.add('hidden');
+      document.getElementById('proxySimBanner').classList.add('hidden');
+      document.getElementById('view-proxy').querySelectorAll('.arch-node').forEach((el) => {
+        el.classList.remove('sim-active', 'sim-dimmed');
+      });
+    }
+
+    // Tab 4 15-Minute DR Timeline Selector
+    function selectDrStep(index) {
+      const step = drTimelineSteps[index];
+      if (!step) return;
+
+      document.querySelectorAll('.dr-step-btn').forEach((btn, idx) => {
+        if (idx === index) {
+          btn.className = 'dr-step-btn text-left p-3 rounded-xl bg-rose-500/20 border border-rose-400 transition shadow-lg shadow-rose-500/10';
+        } else {
+          btn.className = 'dr-step-btn text-left p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-600 transition';
+        }
+      });
+
+      document.getElementById('drStepTitleEn').textContent = step.titleEn;
+      document.getElementById('drStepDescEn').textContent = step.descEn;
+      document.getElementById('drStepTitleAr').textContent = step.titleAr;
+      document.getElementById('drStepDescAr').textContent = step.descAr;
+    }
+
+    // Close search dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      const searchInput = document.getElementById('globalSearch');
+      const dropdown = document.getElementById('searchResultsDropdown');
+      if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      selectDrStep(0);
+      selectItem('network', 'nac');
+      selectItem('proxy', 'traefikgw');
+      selectItem('dr', 'failover15');
+      switchTab('home');
+    });
+  </script>
+</body>
+</html>
